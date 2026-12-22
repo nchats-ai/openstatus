@@ -5,7 +5,7 @@ import { render } from "react-email";
 import { describe, expect, test } from "vitest";
 
 import { Callout } from "../emails/_components/callout";
-import { Footer, POSTAL_ADDRESS } from "../emails/_components/footer";
+import { Footer } from "../emails/_components/footer";
 import { KeyValue } from "../emails/_components/key-value";
 import { Layout, statusPageBrand } from "../emails/_components/layout";
 import { renderMarkdown } from "../emails/_components/markdown";
@@ -39,6 +39,9 @@ import WebhookEndpointDisabledEmail, {
   webhookEndpointDisabledSubject,
 } from "../emails/webhook-endpoint-disabled";
 import WelcomeEmail from "../emails/welcome";
+
+// the placeholder the test configuration sets as EMAIL_FOOTER_ADDRESS
+const POSTAL_ADDRESS = "1 Example Street, Example City";
 
 const alert = {
   type: "alert",
@@ -159,10 +162,12 @@ describe("primitives", () => {
     expect(dashed).not.toContain(">1.<");
   });
 
-  test("layout sets the preheader, hosted logo and light colour scheme", async () => {
+  test("layout sets the preheader, service brand and light colour scheme", async () => {
     const html = await render(<Layout preview="Second detail.">hi</Layout>);
     expect(html).toContain("Second detail.");
-    expect(html).toContain("https://www.openstatus.dev/assets/logos/");
+    expect(html).toContain('href="https://www.example.com"');
+    expect(html).toContain("Example Status");
+    expect(html).not.toContain("<img");
     expect(html).toContain('name="color-scheme"');
   });
 
@@ -284,10 +289,8 @@ describe("monitor alert", () => {
     expect(html).toContain("13 Oct, 17:29 UTC");
     expect(html).toContain("13 Oct, 17:32 UTC");
     expect(html).toContain("upstream response time 0.302s");
-    expect(html).toContain('href="https://app.openstatus.dev/monitors/42"');
-    expect(html).toContain(
-      'href="https://app.openstatus.dev/monitors/42/edit"',
-    );
+    expect(html).toContain('href="https://app.example.com/monitors/42"');
+    expect(html).toContain('href="https://app.example.com/monitors/42/edit"');
     expect(html).not.toContain("Alert rule");
   });
 
@@ -320,7 +323,7 @@ describe("monitor alert", () => {
     expect(html).not.toContain("Latency");
     expect(html).not.toContain("First seen");
     expect(html).not.toContain("Edit notifications");
-    expect(html).toContain('href="https://app.openstatus.dev/monitors"');
+    expect(html).toContain('href="https://app.example.com/monitors"');
   });
 
   test("long messages are truncated", async () => {
@@ -372,9 +375,7 @@ describe("private location alert", () => {
     expect(html).toContain("4 monitors");
     expect(html).toContain("Check, in this order");
     expect(html).toContain("you are a member of this workspace");
-    expect(html).toContain(
-      'href="https://app.openstatus.dev/private-locations"',
-    );
+    expect(html).toContain('href="https://app.example.com/private-locations"');
   });
 
   test("recovered drops the checklist; no monitors drops the row", async () => {
@@ -419,7 +420,7 @@ describe("webhook endpoint disabled", () => {
     expect(html).toContain("To receive events again");
     expect(html).toContain("you are a member of this workspace");
     expect(html).toContain(
-      'href="https://app.openstatus.dev/developers/webhooks"',
+      'href="https://app.example.com/developers/webhooks"',
     );
   });
 
@@ -615,8 +616,8 @@ describe("inactivity pause", () => {
     expect(html).toContain("acme-dev");
     expect(html).toContain("Tue 21 Jul 2026");
     expect(html).toContain("Fri 25 Sep 2026");
-    expect(html).toContain("Thibault");
-    expect(html).toContain("Co-founder, openstatus");
+    // the signature, not the footer, which writes the name inside a longer line
+    expect(html).toContain(">Example Status</p>");
   });
 
   test("warning without context falls back and drops the rows", async () => {
@@ -667,9 +668,7 @@ describe("account and status page mail", () => {
     );
     expect(html).toContain("Join acme on openstatus");
     expect(html).toContain("max@openstatus.dev");
-    expect(html).toContain(
-      'href="https://app.openstatus.dev/invite?token=tok"',
-    );
+    expect(html).toContain('href="https://app.example.com/invite?token=tok"');
   });
 
   test("page subscription uses the page brand and logo", async () => {
@@ -731,7 +730,7 @@ describe("account and status page mail", () => {
     expect(html.split(`href="${link}"`).length - 1).toBe(1);
     // raw link rendered as copyable text, not a second anchor
     expect(html).toContain(`>${link}</p>`);
-    expect(html).toContain('href="https://www.openstatus.dev"');
+    expect(html).toContain('href="https://www.example.com"');
   });
 });
 

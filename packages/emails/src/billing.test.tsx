@@ -92,10 +92,9 @@ describe("billing templates", () => {
     expect(html).toContain("status.acme.dev");
     expect(html).toContain("Off, IdP configuration kept");
     expect(html).toContain("workspace owners and the billing contact");
-    expect(html).toContain("Co-founder, openstatus");
-    expect(html).toContain(
-      'href="https://app.openstatus.dev/settings/billing"',
-    );
+    // the signature, not the footer, which writes the name inside a longer line
+    expect(html).toContain(">Example Status</p>");
+    expect(html).toContain('href="https://app.example.com/settings/billing"');
     expect(planDowngradedSubject(props)).toBe(
       "Your workspace is on the free plan — 2 status pages get deleted on 9 Oct",
     );
@@ -226,7 +225,7 @@ describe("billing templates", () => {
     expect(html).toContain("You were removed from Acme");
     expect(html).toContain("subscription ended");
     expect(html).toContain("max@acme.dev");
-    expect(html).not.toContain("app.openstatus.dev");
+    expect(html).not.toContain("app.example.com");
 
     const manual = await render(
       <MemberRemovedEmail workspaceName="Acme" reason="manual" owners={[]} />,
@@ -270,9 +269,7 @@ describe("billing templates", () => {
     expect(html).toContain("4 members lose access");
     expect(html).toContain("Fri 9 Oct 2026");
     expect(html).toContain("what made you cancel?");
-    expect(html).toContain(
-      'href="https://app.openstatus.dev/settings/billing"',
-    );
+    expect(html).toContain('href="https://app.example.com/settings/billing"');
     expect(html).not.toContain("max-width:600px");
 
     const bare = await render(
@@ -627,10 +624,8 @@ describe("send plumbing", () => {
     });
     const [payload, options] = send.mock.calls[0];
     expect(payload.to).toEqual(["max@acme.dev"]);
-    expect(payload.from).toBe(
-      "Thibault from openstatus <thibault@mail.openstatus.dev>",
-    );
-    expect(payload.replyTo).toBe("thibault@openstatus.dev");
+    expect(payload.from).toBe("Team <team@example.com>");
+    expect(payload.replyTo).toBe("replies@example.com");
     expect(payload.subject).toBe(
       "Your workspace is on the free plan — 2 status pages get deleted on 9 Oct",
     );
@@ -650,10 +645,8 @@ describe("send plumbing", () => {
       "a@acme.dev",
       "b@acme.dev",
     ]);
-    expect(emails[0].from).toBe(
-      "openstatus <notifications@mail.openstatus.dev>",
-    );
-    expect(emails[0].replyTo).toBe("ping@openstatus.dev");
+    expect(emails[0].from).toBe("Accounts <accounts@example.com>");
+    expect(emails[0].replyTo).toBe("replies@example.com");
     expect(emails[0].subject).toBe(
       "You no longer have access to Acme on openstatus",
     );
@@ -676,7 +669,7 @@ describe("send plumbing", () => {
     const [toFormer, formerOptions] = send.mock.calls[1];
     expect(toNew.to).toEqual(["web@acme.dev"]);
     expect(toNew.subject).toBe("You are now the owner of Acme on openstatus");
-    expect(toNew.replyTo).toBe("ping@openstatus.dev");
+    expect(toNew.replyTo).toBe("replies@example.com");
     expect(newOptions).toEqual({ idempotencyKey: "ownership:1:42:new" });
     expect(toFormer.to).toEqual(["max@acme.dev"]);
     expect(toFormer.subject).toBe(
@@ -709,9 +702,7 @@ describe("send plumbing", () => {
       loss,
     });
     const [payload, options] = send.mock.calls[0];
-    expect(payload.from).toBe(
-      "Thibault from openstatus <thibault@openstatus.dev>",
-    );
+    expect(payload.from).toBe("Team <team@example.com>");
     expect(payload.subject).toBe("Your openstatus cancellation");
     expect(options).toEqual({
       idempotencyKey: "stripe:evt_2:cancellation-scheduled",
@@ -731,8 +722,8 @@ describe("send plumbing", () => {
     });
     expect(id).toBe("email_123");
     const [payload, options] = send.mock.calls[0];
-    expect(payload.from).toBe("openstatus <notifications@mail.openstatus.dev>");
-    expect(payload.replyTo).toBe("ping@openstatus.dev");
+    expect(payload.from).toBe("Accounts <accounts@example.com>");
+    expect(payload.replyTo).toBe("replies@example.com");
     expect(payload.scheduledAt).toBe("2026-09-22T00:00:00.000Z");
     expect(options).toEqual({
       idempotencyKey: "stripe:evt_2:plan-ending-soon",
@@ -766,8 +757,8 @@ describe("send plumbing", () => {
       loss,
     });
     const [payload, options] = send.mock.calls[0];
-    expect(payload.from).toBe("openstatus <notifications@mail.openstatus.dev>");
-    expect(payload.replyTo).toBe("ping@openstatus.dev");
+    expect(payload.from).toBe("Accounts <accounts@example.com>");
+    expect(payload.replyTo).toBe("replies@example.com");
     expect(payload.subject).toBe(
       "Your trial ends on 25 Sep — add a payment method to keep starter",
     );

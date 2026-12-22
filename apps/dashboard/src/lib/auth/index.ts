@@ -4,7 +4,12 @@ import {
   setupAnalytics,
 } from "@openstatus/analytics";
 import type { User } from "@openstatus/db/src/schema";
-import { WelcomeEmail, personalFrom, sendEmail } from "@openstatus/emails";
+import {
+  WelcomeEmail,
+  personalFrom,
+  sendEmail,
+  unlessUnconfigured,
+} from "@openstatus/emails";
 import { syncUserProfile } from "@openstatus/services/user";
 import * as Sentry from "@sentry/nextjs";
 import type { DefaultSession } from "next-auth";
@@ -34,6 +39,15 @@ const hasWorkOS = Boolean(
 
 export type { DefaultSession };
 
+const sendWelcomeEmail = unlessUnconfigured(async (to: string) => {
+  await sendEmail({
+    from: personalFrom(),
+    subject: "Welcome to openstatus.",
+    to: [to],
+    react: WelcomeEmail(),
+  });
+});
+
 // Runs from the `signIn` event, not `createUser`: only `signIn` carries the
 // account, and it fires after the account row is linked, so nothing races the
 // adapter. Scheduled with `after()` so the mail does not hold the sign-in
@@ -50,12 +64,7 @@ async function onNewUser(
   // this means the user has already been created with clerk
   if (newUser.tenantId) return;
 
-  await sendEmail({
-    from: personalFrom("Thibault from openstatus <thibault@openstatus.dev>"),
-    subject: "Welcome to openstatus.",
-    to: [newUser.email],
-    react: WelcomeEmail(),
-  });
+  await sendWelcomeEmail(newUser.email);
 
   const attribution = readAttributionCookie(requestHeaders.get("cookie"));
 

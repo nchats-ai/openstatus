@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 
+import { dashboardUrl } from "../src/settings";
 import { Actions } from "./_components/actions";
 import { Footer } from "./_components/footer";
 import { formatDateTime } from "./_components/format";
@@ -22,8 +23,6 @@ const WebhookEndpointDisabledSchema = z.object({
 export type WebhookEndpointDisabledProps = z.infer<
   typeof WebhookEndpointDisabledSchema
 >;
-
-const WEBHOOKS_URL = "https://app.openstatus.dev/developers/webhooks";
 
 export function webhookEndpointDisabledSubject(
   props: Pick<WebhookEndpointDisabledProps, "endpointHost">,
@@ -75,7 +74,12 @@ const WebhookEndpointDisabledEmail = (props: WebhookEndpointDisabledProps) => {
           "Re-enable the endpoint and replay the deliveries you need.",
         ]}
       />
-      <Actions primary={{ label: "View webhooks", href: WEBHOOKS_URL }} />
+      <Actions
+        primary={{
+          label: "View webhooks",
+          href: dashboardUrl("/developers/webhooks"),
+        }}
+      />
     </Layout>
   );
 };

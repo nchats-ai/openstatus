@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { InternalServiceError } from "../../errors";
 import { sendSubscriberVerification } from "../send-verification";
@@ -29,8 +29,13 @@ beforeEach(() => {
   getChannel.mockClear();
 });
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
 describe("sendSubscriberVerification", () => {
-  test("emails the link on the openstatus subdomain", async () => {
+  test("emails the link on the configured subdomain", async () => {
     await sendSubscriberVerification({ subscriber: pending });
     expect(getChannel).toHaveBeenCalledWith("email");
     expect(sendVerification).toHaveBeenCalledWith(
@@ -45,7 +50,7 @@ describe("sendSubscriberVerification", () => {
         email: "jane@acme.com",
         token: "tok-123",
       },
-      "https://acme.openstatus.dev/verify/tok-123",
+      "https://acme.example.com/verify/tok-123",
     );
   });
 
@@ -63,7 +68,17 @@ describe("sendSubscriberVerification", () => {
       subscriber: { ...pending, customDomain: "" },
     });
     expect(sendVerification.mock.calls[0]?.[1]).toBe(
-      "https://acme.openstatus.dev/verify/tok-123",
+      "https://acme.example.com/verify/tok-123",
+    );
+  });
+
+  test("sends nothing and names the setting when the pages' domain is missing", async () => {
+    vi.stubEnv("EMAIL_STATUS_PAGE_DOMAIN", "");
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    await sendSubscriberVerification({ subscriber: pending });
+    expect(sendVerification).not.toHaveBeenCalled();
+    expect(logged).toHaveBeenCalledWith(
+      "E-mail not sent. Missing or invalid e-mail setting: EMAIL_STATUS_PAGE_DOMAIN",
     );
   });
 

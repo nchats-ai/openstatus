@@ -2,12 +2,16 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { serve } from "@hono/node-server";
 import { dispose, getLogger } from "@logtape/logtape";
+import { assertEmailSettings } from "@openstatus/emails/src/settings";
 
 import { env } from "./env";
 import { app } from "./index";
 import { settleBackgroundTasks } from "./libs/background";
 import { listenOptions } from "./libs/listen";
 import { heartbeatBatcher } from "./routes/heartbeat";
+
+// a missing e-mail setting stops the service here, not at the first e-mail
+assertEmailSettings();
 
 const port = 3000;
 

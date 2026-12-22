@@ -15,6 +15,22 @@ type Options = {
   database?: boolean;
 };
 
+// Every e-mail setting is required (`packages/emails/src/settings.ts`), so the
+// suites that render e-mails run with placeholders.
+const emailSettings = {
+  EMAIL_SUBSCRIBERS_ADDRESS: "updates@example.com",
+  EMAIL_ALERTS_FROM: "Alerts <alerts@example.com>",
+  EMAIL_ACCOUNT_FROM: "Accounts <accounts@example.com>",
+  EMAIL_PERSONAL_FROM: "Team <team@example.com>",
+  EMAIL_REPLY_TO: "replies@example.com",
+  EMAIL_SUPPORT_ADDRESS: "support@example.com",
+  EMAIL_FOOTER_NAME: "Example Status",
+  EMAIL_FOOTER_ADDRESS: "1 Example Street, Example City",
+  EMAIL_SITE_URL: "https://www.example.com",
+  EMAIL_STATUS_PAGE_DOMAIN: "example.com",
+  DASHBOARD_URL: "https://app.example.com",
+};
+
 // By path: this package does not depend on `@openstatus/db`.
 const busyRetrySetup = resolve(
   import.meta.dirname,
@@ -94,7 +110,7 @@ export function defineTestConfig(root: string, options: Options = {}) {
     test: {
       include: options.include ?? ["**/*.test.{ts,tsx}"],
       exclude: ["**/node_modules/**", "**/dist/**", "**/.next/**"],
-      env: env as Record<string, string>,
+      env: { ...emailSettings, ...env } as Record<string, string>,
       setupFiles: options.database ? [busyRetrySetup] : [],
       // Integration suites talk to a real libSQL server; vitest's 5s default
       // is too tight for the larger seeded fixtures.

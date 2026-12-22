@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 
+import { dashboardUrl } from "../src/settings";
 import { Actions } from "./_components/actions";
 import { CodeBlock } from "./_components/code-block";
 import { Footer } from "./_components/footer";
@@ -32,8 +33,6 @@ const MonitorAlertSchema = z.object({
 });
 
 export type MonitorAlertProps = z.infer<typeof MonitorAlertSchema>;
-
-const APP_URL = "https://app.openstatus.dev";
 
 const states = {
   alert: { tone: "danger", pill: "Down" },
@@ -110,9 +109,9 @@ function lede(props: MonitorAlertProps) {
 
 const MonitorAlertEmail = (props: MonitorAlertProps) => {
   const state = states[props.type];
-  const monitorUrl = props.monitorId
-    ? `${APP_URL}/monitors/${props.monitorId}`
-    : `${APP_URL}/monitors`;
+  const monitorUrl = dashboardUrl(
+    props.monitorId ? `/monitors/${props.monitorId}` : "/monitors",
+  );
 
   const rows: KeyValueRow[] = [];
   if (hasValue(props.latency)) {

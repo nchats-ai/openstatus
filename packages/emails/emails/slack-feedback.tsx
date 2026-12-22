@@ -2,6 +2,8 @@
 
 import { Body, Head, Html, Preview } from "react-email";
 
+import { emailSetting } from "../src/settings";
+
 const SlackFeedbackEmail = () => {
   return (
     <Html>
@@ -26,7 +28,7 @@ const SlackFeedbackEmail = () => {
         Just hit reply — I read every response.
         <br />
         <br />
-        Thibault Le Ouay Ducasse, co-founder of openstatus
+        {emailSetting("EMAIL_FOOTER_NAME")}
         <br />
       </Body>
     </Html>

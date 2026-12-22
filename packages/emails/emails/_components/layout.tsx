@@ -12,6 +12,7 @@ import {
   Section,
 } from "react-email";
 
+import { emailSetting } from "../../src/settings";
 import { subscriberCopy } from "./copy";
 import { Footer } from "./footer";
 import type { EmailLanguage } from "./language";
@@ -25,11 +26,13 @@ export interface Brand {
   logo?: string;
 }
 
-const openstatus = {
-  name: "openstatus",
-  href: "https://www.openstatus.dev",
-  logo: "https://www.openstatus.dev/assets/logos/OpenStatus.png",
-} satisfies Brand;
+/** The header of an e-mail that speaks for the service, not for a status page. */
+function serviceBrand(): Brand {
+  return {
+    name: emailSetting("EMAIL_FOOTER_NAME"),
+    href: emailSetting("EMAIL_SITE_URL"),
+  };
+}
 
 // Tokenized links (verify, magic link) are one-time: a mail scanner following
 // the header link would consume them, so the brand points at the page origin.
@@ -69,7 +72,7 @@ interface LayoutProps {
 export function Layout({
   preview,
   pill,
-  brand = openstatus,
+  brand = serviceBrand(),
   footer = <Footer />,
   children,
   language = "en",

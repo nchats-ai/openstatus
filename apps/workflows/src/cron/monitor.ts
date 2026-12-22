@@ -4,6 +4,7 @@ import {
   monitorDeactivationEmail,
   monitorPausedEmail,
   personalFrom,
+  replyTo,
 } from "@openstatus/emails";
 import {
   type EmailHtml,
@@ -28,9 +29,6 @@ import { z } from "zod";
 import { env } from "../env";
 
 const redis = Redis.fromEnv();
-
-const PAUSE_FROM = "Thibault from openstatus <thibault@mail.openstatus.dev>";
-const PAUSE_REPLY_TO = "thibault@openstatus.dev";
 
 // Check if GCP is properly configured (not empty and not placeholder values)
 const isGcpConfigured = () => {
@@ -188,8 +186,8 @@ export async function Step14Days(userId: number, workFlowRunTimestamp: number) {
       initialRun: workFlowRunTimestamp,
       email: {
         to: user.email,
-        from: personalFrom(PAUSE_FROM),
-        reply_to: PAUSE_REPLY_TO,
+        from: personalFrom(),
+        reply_to: replyTo(),
         ...email,
       },
     });
@@ -235,8 +233,8 @@ export async function Step3Days(userId: number, workFlowRunTimestamp: number) {
       initialRun: workFlowRunTimestamp,
       email: {
         to: user.email,
-        from: personalFrom(PAUSE_FROM),
-        reply_to: PAUSE_REPLY_TO,
+        from: personalFrom(),
+        reply_to: replyTo(),
         ...email,
       },
     });
@@ -299,8 +297,8 @@ export async function StepPaused(userId: number, workFlowRunTimestamp: number) {
         initialRun: workFlowRunTimestamp,
         email: {
           to: currentUser.email,
-          from: personalFrom(PAUSE_FROM),
-          reply_to: PAUSE_REPLY_TO,
+          from: personalFrom(),
+          reply_to: replyTo(),
           ...email,
         },
       });

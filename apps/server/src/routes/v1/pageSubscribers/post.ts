@@ -9,6 +9,7 @@ import {
   pageSubscriptionSubject,
   sendEmail,
   statusPageFrom,
+  statusPageUrl,
 } from "@openstatus/emails";
 
 import { OpenStatusApiError, openApiErrorResponses } from "@/libs/errors";
@@ -111,7 +112,7 @@ export function registerPostPageSubscriber(api: typeof pageSubscribersApi) {
       .returning()
       .get();
 
-    const link = `https://${_page.slug}.openstatus.dev/verify/${token}`;
+    const link = `${statusPageUrl({ pageSlug: _page.slug })}/verify/${token}`;
 
     await sendEmail({
       react: PageSubscriptionEmail({

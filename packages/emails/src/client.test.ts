@@ -253,16 +253,14 @@ describe("EmailClient.sendMonitorAlert", () => {
     expect(send).toHaveBeenCalledTimes(1);
     const payload = send.mock.calls[0][0];
     expect(payload.to).toBe("ping@openstatus.dev");
-    expect(payload.from).toBe(
-      "openstatus <notifications@notifications.openstatus.dev>",
-    );
-    expect(payload.replyTo).toBe("ping@openstatus.dev");
+    expect(payload.from).toBe("Alerts <alerts@example.com>");
+    expect(payload.replyTo).toBe("replies@example.com");
     expect(payload.subject).toBe(
       "Ping Pong is slow — 300 ms from Amsterdam, Netherlands",
     );
     expect(payload.html).toContain("Ping Pong is answering slowly");
     expect(payload.html).toContain("threshold 250 ms");
-    expect(payload.html).toContain("https://app.openstatus.dev/monitors/42");
+    expect(payload.html).toContain("https://app.example.com/monitors/42");
   });
 
   test("rethrows a Resend error so the outbox can retry", async () => {
@@ -306,9 +304,7 @@ describe("EmailClient.sendPrivateLocationAlert", () => {
     expect(batchSend).toHaveBeenCalledTimes(1);
     const emails = batchSend.mock.calls[0][0];
     expect(emails.map((e: { to: string }) => e.to)).toEqual(req.to);
-    expect(emails[0].from).toBe(
-      "openstatus <notifications@notifications.openstatus.dev>",
-    );
+    expect(emails[0].from).toBe("Alerts <alerts@example.com>");
     expect(emails[0].subject).toBe(
       'Checks paused — "eu-west-private" stopped reporting',
     );
@@ -368,9 +364,7 @@ describe("EmailClient.sendWebhookEndpointDisabled", () => {
     expect(batchSend).toHaveBeenCalledTimes(1);
     const emails = batchSend.mock.calls[0][0];
     expect(emails.map((e: { to: string }) => e.to)).toEqual(req.to);
-    expect(emails[0].from).toBe(
-      "openstatus <notifications@notifications.openstatus.dev>",
-    );
+    expect(emails[0].from).toBe("Alerts <alerts@example.com>");
     expect(emails[0].subject).toBe(
       'Webhook endpoint disabled — "hooks.example.com" stopped accepting events',
     );

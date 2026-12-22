@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 
+import { dashboardUrl } from "../src/settings";
 import { Actions } from "./_components/actions";
 import { Callout } from "./_components/callout";
 import { Footer } from "./_components/footer";
@@ -15,6 +16,7 @@ import { Heading } from "./_components/heading";
 import { KeyValue, type KeyValueRow } from "./_components/key-value";
 import { Layout } from "./_components/layout";
 import { Signature } from "./_components/signature";
+import { billingUrl } from "./plan-downgraded";
 
 export const MonitorDeactivationSchema = z.object({
   deactivateAt: z.coerce.date(),
@@ -71,11 +73,11 @@ const MonitorDeactivationEmail = ({
       <Actions
         primary={{
           label: "Sign in to keep them running",
-          href: "https://app.openstatus.dev",
+          href: dashboardUrl(),
         }}
         secondary={{
           label: "Upgrade instead",
-          href: "https://app.openstatus.dev/settings/billing",
+          href: billingUrl(),
         }}
       />
       <Signature />

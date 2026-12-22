@@ -3,11 +3,10 @@
 import type * as React from "react";
 import { Link, Section, Text } from "react-email";
 
+import { emailSetting } from "../../src/settings";
 import { subscriberCopy } from "./copy";
 import type { EmailLanguage } from "./language";
 import { colors, styles } from "./styles";
-
-export const POSTAL_ADDRESS = "122 Rue Amelot, 75011 Paris, France";
 
 interface FooterLink {
   label: string;
@@ -58,9 +57,10 @@ export function Footer({
         </Text>
       ) : null}
       <Text style={{ ...line, margin: 0, color: colors.faint }}>
-        openstatus · {POSTAL_ADDRESS} ·{" "}
+        {emailSetting("EMAIL_FOOTER_NAME")} ·{" "}
+        {emailSetting("EMAIL_FOOTER_ADDRESS")} ·{" "}
         <Link
-          href="mailto:ping@openstatus.dev"
+          href={`mailto:${emailSetting("EMAIL_SUPPORT_ADDRESS")}`}
           style={{ ...link, color: colors.faint }}
         >
           {subscriberCopy[language].support}

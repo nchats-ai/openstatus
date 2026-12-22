@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 
+import { dashboardUrl } from "../src/settings";
 import { Actions } from "./_components/actions";
 import { Callout } from "./_components/callout";
 import { Footer } from "./_components/footer";
@@ -10,6 +11,7 @@ import { Heading } from "./_components/heading";
 import { KeyValue } from "./_components/key-value";
 import { Layout } from "./_components/layout";
 import { Signature } from "./_components/signature";
+import { billingUrl } from "./plan-downgraded";
 
 export const MonitorPausedSchema = z.object({
   monitorCount: z.number().optional(),
@@ -53,11 +55,11 @@ const MonitorPausedEmail = ({
       <Actions
         primary={{
           label: "Sign in to resume",
-          href: "https://app.openstatus.dev/monitors",
+          href: dashboardUrl("/monitors"),
         }}
         secondary={{
           label: "Upgrade instead",
-          href: "https://app.openstatus.dev/settings/billing",
+          href: billingUrl(),
         }}
       />
       <Signature />

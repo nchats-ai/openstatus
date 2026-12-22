@@ -39,8 +39,14 @@ import {
   accountFrom,
   alertsFrom,
   personalFrom,
+  replyTo,
   statusPageFrom,
 } from "./sender";
+import {
+  assertEmailSettings,
+  logEmailSettingError,
+  statusPageUrl,
+} from "./settings";
 
 export function pageUpdateSubject(req: {
   status: PageUpdateProps["status"];
@@ -60,7 +66,20 @@ export function pageUpdateSubject(req: {
   return req.reportTitle;
 }
 
-const SUPPORT_EMAIL = "ping@openstatus.dev";
+// What an update to subscribers needs. It is checked before the send, because
+// the SDK would report a template's error without naming the setting.
+function subscriberUpdateUrl(req: {
+  pageSlug: string;
+  customDomain?: string | null;
+}) {
+  assertEmailSettings([
+    "EMAIL_SUBSCRIBERS_ADDRESS",
+    "EMAIL_FOOTER_NAME",
+    "EMAIL_FOOTER_ADDRESS",
+    "EMAIL_SUPPORT_ADDRESS",
+  ]);
+  return statusPageUrl(req);
+}
 
 // Deterministic Resend rejections: retrying the identical request can never
 // succeed (e.g. 409 invalid_idempotent_request when a key is reused with a
@@ -75,7 +94,7 @@ function isRetryableSendError(error: { name: string }): boolean {
   return !NON_RETRYABLE_RESEND_ERRORS.has(error.name);
 }
 
-/** Outcome of `sendPageUpdateBatch`; `code` is Resend's error name or a local code (`too_many_recipients`, `request_failed`). */
+/** Outcome of `sendPageUpdateBatch`; `code` is Resend's error name or a local code (`too_many_recipients`, `request_failed`, `missing_setting`). */
 export type PageUpdateBatchResult =
   | { ok: true }
   | { ok: false; code: string; retryable: boolean };
@@ -109,8 +128,8 @@ export class EmailClient {
     try {
       const html = await render(<FollowUpEmail />);
       const result = await this.client.emails.send({
-        from: personalFrom("Thibault Le Ouay Ducasse <welcome@openstatus.dev>"),
-        replyTo: "Thibault Le Ouay Ducasse <thibault@openstatus.dev>",
+        from: personalFrom(),
+        replyTo: replyTo(),
         subject: "How's it going with openstatus?",
         to: req.to,
         html,
@@ -136,9 +155,7 @@ export class EmailClient {
     const html = await render(<FollowUpEmail />);
     const result = await this.client.batch.send(
       req.to.map((subscriber) => ({
-        from: personalFrom(
-          "Thibault Le Ouay Ducasse <thibault@openstatus.dev>",
-        ),
+        from: personalFrom(),
         subject: "How's it going with openstatus?",
         to: subscriber,
         html,
@@ -169,10 +186,8 @@ export class EmailClient {
     try {
       const html = await render(<SlackFeedbackEmail />);
       const result = await this.client.emails.send({
-        from: personalFrom(
-          "Thibault Le Ouay Ducasse <thibault@openstatus.dev>",
-        ),
-        replyTo: "Thibault Le Ouay Ducasse <thibault@openstatus.dev>",
+        from: personalFrom(),
+        replyTo: replyTo(),
         subject: "How's the Slack app working for you?",
         to: req.to,
         html,
@@ -198,9 +213,7 @@ export class EmailClient {
     const html = await render(<SlackFeedbackEmail />);
     const result = await this.client.batch.send(
       req.to.map((subscriber) => ({
-        from: personalFrom(
-          "Thibault Le Ouay Ducasse <thibault@openstatus.dev>",
-        ),
+        from: personalFrom(),
         subject: "How's the Slack app working for you?",
         to: subscriber,
         html,
@@ -234,16 +247,20 @@ export class EmailClient {
       idempotencyKey?: string;
     },
   ) {
-    const statusPageBaseUrl = req.customDomain
-      ? `https://${req.customDomain}`
-      : `https://${req.pageSlug}.openstatus.dev`;
-
     if (env.NODE_ENV === "development") {
       console.log(
         `Sending page update emails to ${req.subscribers
           .map((s) => s.email)
           .join(", ")}`,
       );
+      return;
+    }
+
+    let statusPageBaseUrl: string;
+    try {
+      statusPageBaseUrl = subscriberUpdateUrl(req);
+    } catch (error) {
+      logEmailSettingError(error);
       return;
     }
 
@@ -335,9 +352,14 @@ export class EmailClient {
       return { ok: true };
     }
 
-    const statusPageBaseUrl = req.customDomain
-      ? `https://${req.customDomain}`
-      : `https://${req.pageSlug}.openstatus.dev`;
+    let statusPageBaseUrl: string;
+    try {
+      statusPageBaseUrl = subscriberUpdateUrl(req);
+    } catch (error) {
+      logEmailSettingError(error);
+      // retryable: the same update goes out once the setting is there
+      return { ok: false, code: "missing_setting", retryable: true };
+    }
     const { subscribers, idempotencyKey, signal, ...props } = req;
 
     try {
@@ -383,7 +405,7 @@ export class EmailClient {
       const html = await render(<TeamInvitationEmail {...req} />);
       const result = await this.client.emails.send({
         from: accountFrom(),
-        replyTo: SUPPORT_EMAIL,
+        replyTo: replyTo(),
         subject: req.workspaceName
           ? `${req.invitedBy} invited you to join ${req.workspaceName} on openstatus`
           : `${req.invitedBy} invited you to join openstatus`,
@@ -413,7 +435,7 @@ export class EmailClient {
       const html = await render(<MonitorAlertEmail {...props} />);
       const result = await this.client.emails.send({
         from: alertsFrom(),
-        replyTo: SUPPORT_EMAIL,
+        replyTo: replyTo(),
         subject: monitorAlertSubject(props),
         to: req.to,
         html,
@@ -546,7 +568,7 @@ export class EmailClient {
         const result = await this.client.batch.send(
           recipients.map((to) => ({
             from: alertsFrom(),
-            replyTo: SUPPORT_EMAIL,
+            replyTo: replyTo(),
             subject,
             to,
             html,
@@ -602,7 +624,7 @@ export class EmailClient {
       const result = await this.client.batch.send(
         recipients.map((to) => ({
           from: alertsFrom(),
-          replyTo: SUPPORT_EMAIL,
+          replyTo: replyTo(),
           subject,
           to,
           html,

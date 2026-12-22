@@ -2,6 +2,8 @@
 
 import { Body, Head, Html, Preview } from "react-email";
 
+import { dashboardUrl, emailSetting } from "../src/settings";
+
 const TeamInviteReminderEmail = () => {
   return (
     <Html>
@@ -17,7 +19,7 @@ const TeamInviteReminderEmail = () => {
         can update the status page.
         <br />
         <br />👉{" "}
-        <a href="https://app.openstatus.dev/settings/general?ref=email-team-invite">
+        <a href={dashboardUrl("/settings/general?ref=email-team-invite")}>
           Invite your team
         </a>
         <br />
@@ -29,7 +31,7 @@ const TeamInviteReminderEmail = () => {
         Hit reply if you have questions — happy to help.
         <br />
         <br />
-        Thibault Le Ouay Ducasse, co-founder of openstatus
+        {emailSetting("EMAIL_FOOTER_NAME")}
         <br />
       </Body>
     </Html>

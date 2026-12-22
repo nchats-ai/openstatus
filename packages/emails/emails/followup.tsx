@@ -2,6 +2,8 @@
 
 import { Body, Head, Html, Preview } from "react-email";
 
+import { dashboardUrl, emailSetting } from "../src/settings";
+
 const FollowUpEmail = () => {
   return (
     <Html>
@@ -18,7 +20,7 @@ const FollowUpEmail = () => {
         an outage.
         <br />
         <br />👉{" "}
-        <a href="https://app.openstatus.dev/agents?ref=email-followup">
+        <a href={dashboardUrl("/agents?ref=email-followup")}>
           Install the Slack app
         </a>
         <br />
@@ -30,7 +32,7 @@ const FollowUpEmail = () => {
         Hit reply if you have questions — happy to help.
         <br />
         <br />
-        Thibault Le Ouay Ducasse, co-founder of openstatus
+        {emailSetting("EMAIL_FOOTER_NAME")}
         <br />
       </Body>
     </Html>

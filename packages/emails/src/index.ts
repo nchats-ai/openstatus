@@ -1,3 +1,7 @@
+import * as billing from "./billing";
+import * as incident from "./incident";
+import { unlessUnconfigured } from "./settings";
+
 export { default as FeedbackEmail } from "../emails/feedback";
 export { default as FollowUpEmail } from "../emails/followup";
 export { default as SlackFeedbackEmail } from "../emails/slack-feedback";
@@ -15,7 +19,8 @@ export { default as DashboardMagicLinkEmail } from "../emails/dashboard-magic-li
 export { monitorDeactivationEmail, monitorPausedEmail } from "./render";
 export { pageSubscriptionSubject } from "../emails/_components/copy";
 export { emailLanguage } from "../emails/_components/language";
-export { personalFrom, statusPageFrom } from "./sender";
+export { personalFrom, replyTo, statusPageFrom } from "./sender";
+export { statusPageUrl, unlessUnconfigured } from "./settings";
 export {
   cancelScheduledEmail,
   sendEmail,
@@ -24,19 +29,35 @@ export {
 } from "./send";
 export {
   billingRecipients,
-  schedulePlanEndingSoon,
-  sendCancellationScheduled,
-  sendMemberAccessEnding,
-  sendMemberRemoved,
-  sendOwnershipTransferred,
-  sendPlanDowngraded,
-  sendPlanRestored,
-  sendPlanTrimmed,
+  // Not wrapped below: this e-mail is all its webhook does, so a missing
+  // setting fails the webhook and Stripe delivers the event again.
   sendTrialEnding,
   stripeIdempotencyKey,
 } from "./billing";
 
-export { sendIncidentCommander } from "./incident";
+// The notices other packages send: a missing setting is logged, and the
+// mutation or webhook that wanted to tell somebody goes on.
+export const schedulePlanEndingSoon = unlessUnconfigured(
+  billing.schedulePlanEndingSoon,
+);
+export const sendCancellationScheduled = unlessUnconfigured(
+  billing.sendCancellationScheduled,
+);
+export const sendMemberAccessEnding = unlessUnconfigured(
+  billing.sendMemberAccessEnding,
+);
+export const sendMemberRemoved = unlessUnconfigured(billing.sendMemberRemoved);
+export const sendOwnershipTransferred = unlessUnconfigured(
+  billing.sendOwnershipTransferred,
+);
+export const sendPlanDowngraded = unlessUnconfigured(
+  billing.sendPlanDowngraded,
+);
+export const sendPlanRestored = unlessUnconfigured(billing.sendPlanRestored);
+export const sendPlanTrimmed = unlessUnconfigured(billing.sendPlanTrimmed);
+export const sendIncidentCommander = unlessUnconfigured(
+  incident.sendIncidentCommander,
+);
 
 export { EmailClient } from "./client";
 export type { PageUpdateBatchResult } from "./client";

@@ -2,6 +2,8 @@
 
 import { Body, Head, Html, Preview } from "react-email";
 
+import { emailSetting } from "../src/settings";
+
 const FeedbackEmail = () => {
   return (
     <Html>
@@ -23,7 +25,7 @@ const FeedbackEmail = () => {
         genuinely shapes what we build next.
         <br />
         <br />
-        Thibault Le Ouay Ducasse, co-founder of openstatus
+        {emailSetting("EMAIL_FOOTER_NAME")}
         <br />
       </Body>
     </Html>

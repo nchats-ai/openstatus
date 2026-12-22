@@ -12,6 +12,10 @@
     "./client": {
       "import": "./src/client.ts",
       "types": "./src/client.ts"
+    },
+    "./email-settings": {
+      "import": "./src/email-settings.ts",
+      "types": "./src/email-settings.ts"
     }
   },
   "scripts": {

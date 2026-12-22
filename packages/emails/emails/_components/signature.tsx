@@ -2,15 +2,10 @@
 
 import { Hr, Text } from "react-email";
 
+import { emailSetting } from "../../src/settings";
 import { colors } from "./styles";
 
-export function Signature({
-  name = "Thibault",
-  role = "Co-founder, openstatus",
-}: {
-  name?: string;
-  role?: string;
-}) {
+export function Signature() {
   return (
     <>
       <Hr style={{ margin: "28px 0 20px", borderColor: colors.border }} />
@@ -22,17 +17,7 @@ export function Signature({
           color: colors.body,
         }}
       >
-        {name}
-      </Text>
-      <Text
-        style={{
-          margin: 0,
-          fontSize: "13px",
-          lineHeight: "20px",
-          color: colors.faint,
-        }}
-      >
-        {role}
+        {emailSetting("EMAIL_FOOTER_NAME")}
       </Text>
     </>
   );

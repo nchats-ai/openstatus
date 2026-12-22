@@ -13,7 +13,7 @@ import {
   trimmedRows,
 } from "./_components/plan-loss";
 import { Signature } from "./_components/signature";
-import { BILLING_FOOTER_REASON, BILLING_URL } from "./plan-downgraded";
+import { BILLING_FOOTER_REASON, billingUrl } from "./plan-downgraded";
 
 export interface TrialEndingProps {
   workspaceSlug: string;
@@ -59,7 +59,7 @@ const TrialEndingEmail = (props: TrialEndingProps) => {
           rows={[...base, { label: "Plan", value: `${props.plan}, continues` }]}
         />
         <Actions
-          primary={{ label: "Manage subscription", href: BILLING_URL }}
+          primary={{ label: "Manage subscription", href: billingUrl() }}
         />
         <Signature />
       </Layout>
@@ -96,7 +96,7 @@ const TrialEndingEmail = (props: TrialEndingProps) => {
           ...trimmed,
         ]}
       />
-      <Actions primary={{ label: "Add payment method", href: BILLING_URL }} />
+      <Actions primary={{ label: "Add payment method", href: billingUrl() }} />
       <Signature />
     </Layout>
   );

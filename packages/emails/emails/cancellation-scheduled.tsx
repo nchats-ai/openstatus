@@ -2,8 +2,9 @@
 
 import { Body, Head, Html, Preview } from "react-email";
 
+import { emailSetting } from "../src/settings";
 import { formatDay } from "./_components/format";
-import { BILLING_URL } from "./plan-downgraded";
+import { billingUrl } from "./plan-downgraded";
 
 export interface CancellationScheduledProps {
   plan: string;
@@ -68,7 +69,7 @@ const CancellationScheduledEmail = ({
           </>
         ) : null}
         Changed your mind? You can{" "}
-        <a href={BILLING_URL}>resume the subscription</a> any time before it
+        <a href={billingUrl()}>resume the subscription</a> any time before it
         ends, or subscribe again by {formatDay(trimAt)} and everything your new
         plan includes comes back.
         <br />
@@ -77,7 +78,7 @@ const CancellationScheduledEmail = ({
         read every response, and it is the most useful thing you can tell us.
         <br />
         <br />
-        Thibault Le Ouay Ducasse, co-founder of openstatus
+        {emailSetting("EMAIL_FOOTER_NAME")}
         <br />
       </Body>
     </Html>

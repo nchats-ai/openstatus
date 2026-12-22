@@ -1,5 +1,6 @@
 /** @jsxRuntime automatic @jsxImportSource react */
 
+import { dashboardUrl } from "../src/settings";
 import { Actions } from "./_components/actions";
 import { Callout } from "./_components/callout";
 import { Footer } from "./_components/footer";
@@ -34,7 +35,7 @@ function isTrial(props: PlanDowngradedProps) {
   return props.reason === "trial_ended" || props.reason === "trial_cancelled";
 }
 
-export const BILLING_URL = "https://app.openstatus.dev/settings/billing";
+export const billingUrl = () => dashboardUrl("/settings/billing");
 export const BILLING_FOOTER_REASON =
   "Sent to workspace owners and the billing contact.";
 
@@ -97,11 +98,7 @@ const PlanDowngradedEmail = (props: PlanDowngradedProps) => {
       <Actions
         primary={{
           label: trial ? "Upgrade" : "Re-subscribe",
-          href: BILLING_URL,
-        }}
-        secondary={{
-          label: "Compare plans",
-          href: "https://www.openstatus.dev/pricing",
+          href: billingUrl(),
         }}
       />
       <Signature />

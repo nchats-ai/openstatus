@@ -1,5 +1,6 @@
 import { serve } from "@hono/node-server";
 import { dispose, getLogger } from "@logtape/logtape";
+import { assertEmailSettings } from "@openstatus/emails/src/settings";
 import * as Sentry from "@sentry/node";
 
 import { shutdownOutbox } from "./checker/outbox";
@@ -18,6 +19,9 @@ import {
   OUTBOX_STOP_GRACE_MS,
   initOutbox,
 } from "./outbox";
+
+// a missing e-mail setting stops the service here, not at the first e-mail
+assertEmailSettings();
 
 const { NODE_ENV, PORT } = env();
 

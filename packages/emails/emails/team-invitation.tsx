@@ -2,13 +2,12 @@
 
 import { z } from "zod";
 
+import { dashboardUrl } from "../src/settings";
 import { Actions } from "./_components/actions";
 import { Footer } from "./_components/footer";
 import { Heading } from "./_components/heading";
 import { KeyValue } from "./_components/key-value";
 import { Layout } from "./_components/layout";
-
-const BASE_URL = "https://app.openstatus.dev/invite";
 
 export const TeamInvitationSchema = z.object({
   invitedBy: z.string(),
@@ -23,7 +22,7 @@ const TeamInvitationEmail = ({
   token,
   workspaceName,
   invitedBy,
-  baseUrl = BASE_URL,
+  baseUrl = dashboardUrl("/invite"),
 }: TeamInvitationProps) => {
   return (
     <Layout

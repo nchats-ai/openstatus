@@ -7,7 +7,7 @@ import { KeyValue } from "./_components/key-value";
 import { Layout } from "./_components/layout";
 import { type TrimLoss, trimmedRows } from "./_components/plan-loss";
 import { Signature } from "./_components/signature";
-import { BILLING_URL } from "./plan-downgraded";
+import { billingUrl } from "./plan-downgraded";
 
 export interface PlanTrimmedProps {
   workspaceSlug: string;
@@ -37,7 +37,7 @@ const PlanTrimmedEmail = (props: PlanTrimmedProps) => (
       free plan cannot hold. Paused monitors keep their history.
     </Heading>
     <KeyValue rows={trimmedRows(props.loss)} />
-    <Actions primary={{ label: "Choose a plan", href: BILLING_URL }} />
+    <Actions primary={{ label: "Choose a plan", href: billingUrl() }} />
     <Signature />
   </Layout>
 );

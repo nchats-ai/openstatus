@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 
+import { dashboardUrl } from "../src/settings";
 import { Actions } from "./_components/actions";
 import { Footer } from "./_components/footer";
 import { formatDateTime, plural } from "./_components/format";
@@ -21,8 +22,6 @@ const PrivateLocationAlertSchema = z.object({
 export type PrivateLocationAlertProps = z.infer<
   typeof PrivateLocationAlertSchema
 >;
-
-const LOCATIONS_URL = "https://app.openstatus.dev/private-locations";
 
 export function privateLocationAlertSubject(
   props: Pick<PrivateLocationAlertProps, "locationName" | "status">,
@@ -88,7 +87,10 @@ const PrivateLocationAlertEmail = (props: PrivateLocationAlertProps) => {
         />
       ) : null}
       <Actions
-        primary={{ label: "View private location", href: LOCATIONS_URL }}
+        primary={{
+          label: "View private location",
+          href: dashboardUrl("/private-locations"),
+        }}
       />
     </Layout>
   );

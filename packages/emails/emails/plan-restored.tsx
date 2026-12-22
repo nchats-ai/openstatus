@@ -1,5 +1,6 @@
 /** @jsxRuntime automatic @jsxImportSource react */
 
+import { dashboardUrl } from "../src/settings";
 import { Actions } from "./_components/actions";
 import { Callout } from "./_components/callout";
 import { Footer } from "./_components/footer";
@@ -65,7 +66,7 @@ const PlanRestoredEmail = (props: PlanRestoredProps) => {
       <Actions
         primary={{
           label: "Open dashboard",
-          href: "https://app.openstatus.dev",
+          href: dashboardUrl(),
         }}
       />
       <Signature />

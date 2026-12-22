@@ -13,7 +13,7 @@ import {
   trimmedRows,
 } from "./_components/plan-loss";
 import { Signature } from "./_components/signature";
-import { BILLING_FOOTER_REASON, BILLING_URL } from "./plan-downgraded";
+import { BILLING_FOOTER_REASON, billingUrl } from "./plan-downgraded";
 
 export interface PlanEndingSoonProps {
   workspaceSlug: string;
@@ -60,7 +60,7 @@ const PlanEndingSoonEmail = (props: PlanEndingSoonProps) => {
           ...trimmed,
         ]}
       />
-      <Actions primary={{ label: "Resume subscription", href: BILLING_URL }} />
+      <Actions primary={{ label: "Resume subscription", href: billingUrl() }} />
       <Signature />
     </Layout>
   );
