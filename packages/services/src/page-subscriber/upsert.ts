@@ -32,6 +32,8 @@ export type UpsertSelfSignupResult = {
   pageName: string;
   pageSlug: string;
   customDomain: string | null;
+  /** The page's default language, which its emails are written in. */
+  pageLocale?: string;
   channelType: "email" | "webhook" | "slack";
   email: string;
   token: string | null;
@@ -126,6 +128,7 @@ export async function upsertSelfSignupSubscriber(args: {
         pageName: pageData.title,
         pageSlug: pageData.slug,
         customDomain: pageData.customDomain,
+        pageLocale: pageData.defaultLocale,
         channelType: existing.channelType,
         email: existing.email ?? emailLower,
         token: existing.token,
@@ -206,6 +209,7 @@ export async function upsertSelfSignupSubscriber(args: {
         pageName: pageData.title,
         pageSlug: pageData.slug,
         customDomain: pageData.customDomain,
+        pageLocale: pageData.defaultLocale,
         channelType: existing.channelType,
         email: existing.email ?? emailLower,
         token,
@@ -263,6 +267,7 @@ export async function upsertSelfSignupSubscriber(args: {
       pageName: pageData.title,
       pageSlug: pageData.slug,
       customDomain: pageData.customDomain,
+      pageLocale: pageData.defaultLocale,
       channelType: "email" as const,
       email: inserted.email ?? emailLower,
       token: inserted.token,

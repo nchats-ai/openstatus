@@ -136,6 +136,7 @@ export function registerStatusReportUpdateRoutes(api: typeof statusReportsApi) {
           pageTitle: _statusReportWithRelations.page.title,
           pageSlug: _statusReportWithRelations.page.slug,
           customDomain: _statusReportWithRelations.page.customDomain,
+          locale: _statusReportWithRelations.page.defaultLocale,
           reportTitle: _statusReportWithRelations.title,
           status: _statusReportUpdate.status,
           message: _statusReportUpdate.message,

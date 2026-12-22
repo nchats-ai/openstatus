@@ -5,6 +5,11 @@ import { type Duration, Effect, Schedule } from "effect";
 import { render } from "react-email";
 import { Resend } from "resend";
 
+import {
+  pageSubscriptionSubject,
+  subscriberCopy,
+} from "../emails/_components/copy";
+import { emailLanguage } from "../emails/_components/language";
 import DashboardMagicLinkEmail from "../emails/dashboard-magic-link";
 import type { DashboardMagicLinkProps } from "../emails/dashboard-magic-link";
 import FollowUpEmail from "../emails/followup";
@@ -30,20 +35,31 @@ import WebhookEndpointDisabledEmail, {
 } from "../emails/webhook-endpoint-disabled";
 import type { WebhookEndpointDisabledProps } from "../emails/webhook-endpoint-disabled";
 import { env } from "./env";
-import { statusPageFrom } from "./sender";
+import {
+  accountFrom,
+  alertsFrom,
+  personalFrom,
+  statusPageFrom,
+} from "./sender";
 
 export function pageUpdateSubject(req: {
   status: PageUpdateProps["status"];
   reportTitle: string;
+  locale?: string;
 }): string {
-  if (req.status === "resolved") return `RESOLVED: ${req.reportTitle}`;
-  if (req.status === "maintenance")
-    return `${statusLabel("maintenance")}: ${req.reportTitle}`;
+  const language = emailLanguage(req.locale);
+  const copy = subscriberCopy[language].update;
+  if (req.status === "resolved") return copy.resolvedSubject(req.reportTitle);
+  if (req.status === "maintenance") {
+    const label =
+      language === "en"
+        ? statusLabel("maintenance")
+        : copy.componentLabel.maintenance;
+    return `${label}: ${req.reportTitle}`;
+  }
   return req.reportTitle;
 }
 
-const SYSTEM_FROM = "openstatus <notifications@notifications.openstatus.dev>";
-const ACCOUNT_FROM = "openstatus <notifications@mail.openstatus.dev>";
 const SUPPORT_EMAIL = "ping@openstatus.dev";
 
 // Deterministic Resend rejections: retrying the identical request can never
@@ -93,7 +109,7 @@ export class EmailClient {
     try {
       const html = await render(<FollowUpEmail />);
       const result = await this.client.emails.send({
-        from: "Thibault Le Ouay Ducasse <welcome@openstatus.dev>",
+        from: personalFrom("Thibault Le Ouay Ducasse <welcome@openstatus.dev>"),
         replyTo: "Thibault Le Ouay Ducasse <thibault@openstatus.dev>",
         subject: "How's it going with openstatus?",
         to: req.to,
@@ -120,7 +136,9 @@ export class EmailClient {
     const html = await render(<FollowUpEmail />);
     const result = await this.client.batch.send(
       req.to.map((subscriber) => ({
-        from: "Thibault Le Ouay Ducasse <thibault@openstatus.dev>",
+        from: personalFrom(
+          "Thibault Le Ouay Ducasse <thibault@openstatus.dev>",
+        ),
         subject: "How's it going with openstatus?",
         to: subscriber,
         html,
@@ -151,7 +169,9 @@ export class EmailClient {
     try {
       const html = await render(<SlackFeedbackEmail />);
       const result = await this.client.emails.send({
-        from: "Thibault Le Ouay Ducasse <thibault@openstatus.dev>",
+        from: personalFrom(
+          "Thibault Le Ouay Ducasse <thibault@openstatus.dev>",
+        ),
         replyTo: "Thibault Le Ouay Ducasse <thibault@openstatus.dev>",
         subject: "How's the Slack app working for you?",
         to: req.to,
@@ -178,7 +198,9 @@ export class EmailClient {
     const html = await render(<SlackFeedbackEmail />);
     const result = await this.client.batch.send(
       req.to.map((subscriber) => ({
-        from: "Thibault Le Ouay Ducasse <thibault@openstatus.dev>",
+        from: personalFrom(
+          "Thibault Le Ouay Ducasse <thibault@openstatus.dev>",
+        ),
         subject: "How's the Slack app working for you?",
         to: subscriber,
         html,
@@ -360,7 +382,7 @@ export class EmailClient {
     try {
       const html = await render(<TeamInvitationEmail {...req} />);
       const result = await this.client.emails.send({
-        from: ACCOUNT_FROM,
+        from: accountFrom(),
         replyTo: SUPPORT_EMAIL,
         subject: req.workspaceName
           ? `${req.invitedBy} invited you to join ${req.workspaceName} on openstatus`
@@ -390,7 +412,7 @@ export class EmailClient {
       const { to: _to, ...props } = req;
       const html = await render(<MonitorAlertEmail {...props} />);
       const result = await this.client.emails.send({
-        from: SYSTEM_FROM,
+        from: alertsFrom(),
         replyTo: SUPPORT_EMAIL,
         subject: monitorAlertSubject(props),
         to: req.to,
@@ -421,7 +443,7 @@ export class EmailClient {
       const html = await render(<PageSubscriptionEmail {...req} />);
       const result = await this.client.emails.send({
         from: statusPageFrom(req.page),
-        subject: `Confirm your subscription to ${req.page}`,
+        subject: pageSubscriptionSubject(req.page, emailLanguage(req.locale)),
         to: req.to,
         html,
       });
@@ -478,7 +500,7 @@ export class EmailClient {
 
     const html = await render(<DashboardMagicLinkEmail link={req.link} />);
     const result = await this.client.emails.send({
-      from: ACCOUNT_FROM,
+      from: accountFrom(),
       subject: "Sign in to openstatus",
       to: req.to,
       html,
@@ -523,7 +545,7 @@ export class EmailClient {
       for (const recipients of chunk(req.to, 100)) {
         const result = await this.client.batch.send(
           recipients.map((to) => ({
-            from: SYSTEM_FROM,
+            from: alertsFrom(),
             replyTo: SUPPORT_EMAIL,
             subject,
             to,
@@ -579,7 +601,7 @@ export class EmailClient {
     for (const recipients of chunk(req.to, 100)) {
       const result = await this.client.batch.send(
         recipients.map((to) => ({
-          from: SYSTEM_FROM,
+          from: alertsFrom(),
           replyTo: SUPPORT_EMAIL,
           subject,
           to,

@@ -71,6 +71,7 @@ export async function sendEmailVerification(
     to: subscription.email,
     link: verifyUrl,
     page: subscription.pageName,
+    locale: subscription.pageLocale,
   });
 }
 
@@ -126,6 +127,8 @@ export function pageUpdateEmailFingerprint(
       pageUpdate.endsAt ?? null,
       pageUpdate.pageComponents,
       pageUpdate.componentsWithImpact?.map((c) => c.impact),
+      // only a translated email differs, so English keys stay as they were
+      ...(first?.pageLocale === "pt" ? [first.pageLocale] : []),
     ]),
   );
 }
@@ -137,6 +140,7 @@ function pageUpdateEmailContent(page: Subscription, pageUpdate: PageUpdate) {
     pageTitle: page.pageName,
     pageSlug: page.pageSlug,
     customDomain: page.customDomain,
+    locale: page.pageLocale,
     reportTitle: pageUpdate.title,
     status: pageUpdate.status,
     message: pageUpdate.message,

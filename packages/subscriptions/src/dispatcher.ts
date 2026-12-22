@@ -76,6 +76,7 @@ export async function dispatchPageUpdate(pageUpdate: PageUpdate) {
       name: page.title,
       slug: page.slug,
       customDomain: page.customDomain,
+      defaultLocale: page.defaultLocale,
     })
     .from(page)
     .where(eq(page.id, pageUpdate.pageId))
@@ -107,6 +108,7 @@ export async function dispatchPageUpdate(pageUpdate: PageUpdate) {
       pageName: pageData.name,
       pageSlug: pageData.slug,
       customDomain: pageData.customDomain,
+      pageLocale: pageData.defaultLocale,
       channelType: sub.channelType as "email" | "webhook" | "slack",
       email: sub.email ?? undefined,
       webhookUrl: sub.webhookUrl ?? undefined,

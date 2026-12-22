@@ -5,8 +5,8 @@ import IncidentCommanderEmail, {
   incidentCommanderSubject,
 } from "../emails/incident-commander";
 import { sendEmail } from "./send";
+import { alertsFrom } from "./sender";
 
-const SYSTEM_FROM = "openstatus <notifications@notifications.openstatus.dev>";
 const SUPPORT_EMAIL = "ping@openstatus.dev";
 
 export async function sendIncidentCommander(
@@ -15,7 +15,7 @@ export async function sendIncidentCommander(
   const { to, idempotencyKey, ...props } = req;
   return sendEmail(
     {
-      from: SYSTEM_FROM,
+      from: alertsFrom(),
       reply_to: SUPPORT_EMAIL,
       to: [to],
       subject: incidentCommanderSubject(props),

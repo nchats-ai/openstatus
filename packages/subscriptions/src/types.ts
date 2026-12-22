@@ -8,6 +8,8 @@ export interface Subscription {
   pageName: string;
   pageSlug: string;
   customDomain?: string | null;
+  /** The page's default language, which its emails are written in. */
+  pageLocale?: string;
   componentIds: number[]; // Empty = entire page
 
   // Only ONE identifier populated based on channelType

@@ -10,6 +10,7 @@ type VerifiableSubscriber = Pick<
   | "pageName"
   | "pageSlug"
   | "customDomain"
+  | "pageLocale"
   | "email"
   | "token"
   | "acceptedAt"
@@ -46,6 +47,7 @@ export async function sendSubscriberVerification(args: {
       pageName: subscriber.pageName,
       pageSlug: subscriber.pageSlug,
       customDomain: subscriber.customDomain,
+      pageLocale: subscriber.pageLocale,
       componentIds: [],
       channelType: "email",
       email: subscriber.email,

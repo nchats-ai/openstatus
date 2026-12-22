@@ -3,6 +3,8 @@
 import type * as React from "react";
 import { Link, Section, Text } from "react-email";
 
+import { subscriberCopy } from "./copy";
+import type { EmailLanguage } from "./language";
 import { colors, styles } from "./styles";
 
 export const POSTAL_ADDRESS = "122 Rue Amelot, 75011 Paris, France";
@@ -25,7 +27,9 @@ export function Footer({
   reason,
   rule,
   links = [],
+  language = "en",
 }: {
+  language?: EmailLanguage;
   /** Why the reader got this email. */
   reason?: string;
   /** Alert-rule variant, e.g. "latency > 250ms × 3". */
@@ -59,7 +63,7 @@ export function Footer({
           href="mailto:ping@openstatus.dev"
           style={{ ...link, color: colors.faint }}
         >
-          Support
+          {subscriberCopy[language].support}
         </Link>
       </Text>
     </Section>

@@ -12,7 +12,9 @@ import {
   Section,
 } from "react-email";
 
+import { subscriberCopy } from "./copy";
 import { Footer } from "./footer";
+import type { EmailLanguage } from "./language";
 import { Pill } from "./pill";
 import { colors, styles, type Tone } from "./styles";
 
@@ -39,9 +41,17 @@ function origin(href: string) {
   }
 }
 
-export function statusPageBrand(page: string, href: string, logo?: string) {
+export function statusPageBrand(
+  page: string,
+  href: string,
+  logo?: string,
+  language: EmailLanguage = "en",
+) {
+  const named =
+    /\bstatus$/i.test(page) ||
+    (language === "pt-BR" && /^status\b/i.test(page));
   return {
-    name: /\bstatus$/i.test(page) ? page : `${page} Status`,
+    name: named ? page : subscriberCopy[language].brand(page),
     href: origin(href),
     logo,
   } satisfies Brand;
@@ -53,6 +63,7 @@ interface LayoutProps {
   brand?: Brand;
   footer?: React.ReactNode;
   children?: React.ReactNode;
+  language?: EmailLanguage;
 }
 
 export function Layout({
@@ -61,9 +72,10 @@ export function Layout({
   brand = openstatus,
   footer = <Footer />,
   children,
+  language = "en",
 }: LayoutProps) {
   return (
-    <Html lang="en">
+    <Html lang={language}>
       <Head>
         <meta name="color-scheme" content="light only" />
         <meta name="supported-color-schemes" content="light only" />

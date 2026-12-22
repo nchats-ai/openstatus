@@ -40,12 +40,12 @@ import TrialEndingEmail, {
   trialEndingSubject,
 } from "../emails/trial-ending";
 import { sendBatchEmailHtml, sendEmail } from "./send";
+import { accountFrom, personalFrom } from "./sender";
 
 const RAW_FROM = "Thibault from openstatus <thibault@openstatus.dev>";
 // Signed hybrid: personal name on the account subdomain, replies to a real inbox.
 const SIGNED_FROM = "Thibault from openstatus <thibault@mail.openstatus.dev>";
 const SIGNED_REPLY_TO = "thibault@openstatus.dev";
-const SYSTEM_FROM = "openstatus <notifications@mail.openstatus.dev>";
 const SUPPORT_EMAIL = "ping@openstatus.dev";
 
 const DAY_MS = 86_400_000;
@@ -142,7 +142,7 @@ export async function sendPlanDowngraded(
   const { to, eventId, ...props } = req;
   return sendEmail(
     {
-      from: SIGNED_FROM,
+      from: personalFrom(SIGNED_FROM),
       reply_to: SIGNED_REPLY_TO,
       to,
       subject: planDowngradedSubject(props),
@@ -159,7 +159,7 @@ export async function sendPlanRestored(
   const { to, eventId, ...props } = req;
   return sendEmail(
     {
-      from: SIGNED_FROM,
+      from: personalFrom(SIGNED_FROM),
       reply_to: SIGNED_REPLY_TO,
       to,
       subject: planRestoredSubject(props),
@@ -176,7 +176,7 @@ export async function sendPlanTrimmed(
   const { to, idempotencyKey, ...props } = req;
   return sendEmail(
     {
-      from: SIGNED_FROM,
+      from: personalFrom(SIGNED_FROM),
       reply_to: SIGNED_REPLY_TO,
       to,
       subject: planTrimmedSubject(props),
@@ -196,7 +196,7 @@ export async function sendMemberRemoved(
   for (let i = 0; i < to.length; i += RESEND_BATCH_SIZE) {
     await sendBatchEmailHtml(
       to.slice(i, i + RESEND_BATCH_SIZE).map((email) => ({
-        from: SYSTEM_FROM,
+        from: accountFrom(),
         reply_to: SUPPORT_EMAIL,
         to: email,
         subject: memberRemovedSubject(props),
@@ -230,7 +230,7 @@ export async function sendOwnershipTransferred(
     const p = { ...props, recipient };
     await sendEmail(
       {
-        from: SYSTEM_FROM,
+        from: accountFrom(),
         reply_to: SUPPORT_EMAIL,
         to: [email],
         subject: ownershipTransferredSubject(p),
@@ -254,7 +254,7 @@ export async function sendMemberAccessEnding(
   for (let i = 0; i < recipients.length; i += RESEND_MAX_RECIPIENTS) {
     await sendEmail(
       {
-        from: SYSTEM_FROM,
+        from: accountFrom(),
         reply_to: SUPPORT_EMAIL,
         to: recipients.slice(i, i + RESEND_MAX_RECIPIENTS),
         subject: memberAccessEndingSubject(props),
@@ -278,7 +278,7 @@ export async function sendCancellationScheduled(req: {
   if (req.to.length === 0) return;
   return sendEmail(
     {
-      from: RAW_FROM,
+      from: personalFrom(RAW_FROM),
       to: req.to,
       subject: CANCELLATION_SCHEDULED_SUBJECT,
       react: (
@@ -309,7 +309,7 @@ export async function schedulePlanEndingSoon(
   if (!scheduledAt) return;
   return sendEmail(
     {
-      from: SYSTEM_FROM,
+      from: accountFrom(),
       reply_to: SUPPORT_EMAIL,
       to,
       subject: planEndingSoonSubject(props),
@@ -329,7 +329,7 @@ export async function sendTrialEnding(
   const { to, eventId, ...props } = req;
   return sendEmail(
     {
-      from: SYSTEM_FROM,
+      from: accountFrom(),
       reply_to: SUPPORT_EMAIL,
       to,
       subject: trialEndingSubject(props),

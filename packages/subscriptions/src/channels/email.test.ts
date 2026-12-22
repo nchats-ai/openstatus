@@ -12,6 +12,8 @@ import {
 
 import type { PageUpdate, Subscription } from "../types";
 import {
+  pageUpdateEmailFingerprint,
+  sendEmailBatchDelivery,
   sendEmailNotifications,
   sendEmailVerification,
   validateEmailConfig,
@@ -245,5 +247,46 @@ describe("sendEmailNotifications", () => {
 
     const keys = sendPageUpdateMock.mock.calls.map((c) => c[0].idempotencyKey);
     expect(keys[0]).not.toBe(keys[1]);
+  });
+});
+
+describe("page language", () => {
+  const update = {
+    id: 1,
+    pageId: 1,
+    title: "Outage",
+    status: "investigating" as const,
+    message: "Looking.",
+    pageComponentIds: [],
+    pageComponents: [],
+    date: "2026-04-21T09:59:58Z",
+  };
+
+  test("goes with the confirmation and with a delivery batch", async () => {
+    const sendBatchMock = vi
+      .spyOn(EmailClient.prototype, "sendPageUpdateBatch")
+      .mockResolvedValue({ ok: true });
+    const sub = makeSub({ pageLocale: "pt" });
+
+    await sendEmailVerification(sub, "https://example.com/verify/abc");
+    await sendEmailBatchDelivery({
+      subscriptions: [sub],
+      pageUpdate: update,
+      idempotencyKey: "key",
+    });
+
+    expect(sendPageSubscriptionMock.mock.calls[0]?.[0].locale).toBe("pt");
+    expect(sendBatchMock.mock.calls[0]?.[0].locale).toBe("pt");
+    sendBatchMock.mockRestore();
+  });
+
+  test("keys a translated batch apart, and English as before", () => {
+    const plain = pageUpdateEmailFingerprint([makeSub()], update);
+    expect(
+      pageUpdateEmailFingerprint([makeSub({ pageLocale: "en" })], update),
+    ).toBe(plain);
+    expect(
+      pageUpdateEmailFingerprint([makeSub({ pageLocale: "pt" })], update),
+    ).not.toBe(plain);
   });
 });

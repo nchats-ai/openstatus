@@ -3,6 +3,7 @@ import type { google } from "@google-cloud/tasks/build/protos";
 import {
   monitorDeactivationEmail,
   monitorPausedEmail,
+  personalFrom,
 } from "@openstatus/emails";
 import {
   type EmailHtml,
@@ -187,7 +188,7 @@ export async function Step14Days(userId: number, workFlowRunTimestamp: number) {
       initialRun: workFlowRunTimestamp,
       email: {
         to: user.email,
-        from: PAUSE_FROM,
+        from: personalFrom(PAUSE_FROM),
         reply_to: PAUSE_REPLY_TO,
         ...email,
       },
@@ -234,7 +235,7 @@ export async function Step3Days(userId: number, workFlowRunTimestamp: number) {
       initialRun: workFlowRunTimestamp,
       email: {
         to: user.email,
-        from: PAUSE_FROM,
+        from: personalFrom(PAUSE_FROM),
         reply_to: PAUSE_REPLY_TO,
         ...email,
       },
@@ -298,7 +299,7 @@ export async function StepPaused(userId: number, workFlowRunTimestamp: number) {
         initialRun: workFlowRunTimestamp,
         email: {
           to: currentUser.email,
-          from: PAUSE_FROM,
+          from: personalFrom(PAUSE_FROM),
           reply_to: PAUSE_REPLY_TO,
           ...email,
         },

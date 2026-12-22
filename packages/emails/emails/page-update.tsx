@@ -3,6 +3,7 @@
 import { z } from "zod";
 
 import { Actions } from "./_components/actions";
+import { subscriberCopy } from "./_components/copy";
 import { Eyebrow } from "./_components/eyebrow";
 import { Footer } from "./_components/footer";
 import {
@@ -12,12 +13,15 @@ import {
 } from "./_components/format";
 import { Heading } from "./_components/heading";
 import { KeyValue } from "./_components/key-value";
+import { emailLanguage } from "./_components/language";
 import { Layout, statusPageBrand } from "./_components/layout";
 import { Markdown } from "./_components/markdown";
 import type { Tone } from "./_components/styles";
 
 export const PageUpdateSchema = z.object({
   pageTitle: z.string(),
+  /** The status page's default language. */
+  locale: z.string().optional(),
   // statusReportStatus from db
   status: z.enum([
     "investigating",
@@ -69,35 +73,32 @@ type Impact = NonNullable<
   PageUpdateProps["componentImpacts"]
 >[number]["impact"];
 
-const impactRow = {
-  operational: { label: "Operational", tone: "success" },
-  degraded_performance: { label: "Degraded performance", tone: "warning" },
-  partial_outage: { label: "Partial outage", tone: "warning" },
-  major_outage: { label: "Major outage", tone: "danger" },
-} satisfies Record<Impact, { label: string; tone: Tone }>;
-
-const componentLabel = {
-  investigating: "Affected",
-  identified: "Affected",
-  monitoring: "Monitoring",
-  resolved: "Resolved",
-  maintenance: "Maintenance",
-} satisfies Record<PageUpdateProps["status"], string>;
+const impactTone = {
+  operational: "success",
+  degraded_performance: "warning",
+  partial_outage: "warning",
+  major_outage: "danger",
+} satisfies Record<Impact, Tone>;
 
 function isDate(value: string) {
   return !Number.isNaN(new Date(value).getTime());
 }
 
 export function pageUpdatePreheader(
-  props: Pick<PageUpdateProps, "status" | "pageTitle" | "pageComponents">,
+  props: Pick<
+    PageUpdateProps,
+    "status" | "pageTitle" | "pageComponents" | "locale"
+  >,
 ): string {
+  const copy = subscriberCopy[emailLanguage(props.locale)].update;
   const components =
     props.pageComponents.length > 0
       ? props.pageComponents.slice(0, 3).join(", ")
       : props.pageTitle;
-  if (props.status === "resolved") return `Resolved for ${components}.`;
-  if (props.status === "maintenance") return `Planned work on ${components}.`;
-  return `${componentLabel[props.status]}: ${components}.`;
+  if (props.status === "resolved") return copy.resolvedPreview(components);
+  if (props.status === "maintenance")
+    return copy.maintenancePreview(components);
+  return `${copy.componentLabel[props.status]}: ${components}.`;
 }
 
 function PageUpdateEmail({
@@ -115,44 +116,61 @@ function PageUpdateEmail({
   reportStartedAt,
   startsAt,
   endsAt,
+  locale,
 }: PageUpdateProps) {
+  const language = emailLanguage(locale);
+  const copy = subscriberCopy[language].update;
   const tone = statusTone[status];
   const dated = isDate(date);
   // a maintenance shows its window where a report shows the update time;
   // legacy callers pass a pre-formatted window as `date`
   const when =
     startsAt && endsAt
-      ? formatDateTimeRange(startsAt, endsAt)
+      ? formatDateTimeRange(startsAt, endsAt, language)
       : dated
-        ? formatDateTime(date)
+        ? formatDateTime(date, language)
         : date;
   const elapsed =
     dated && reportStartedAt && isDate(reportStartedAt)
-      ? formatElapsed(reportStartedAt, date)
+      ? formatElapsed(reportStartedAt, date, language)
       : undefined;
 
   const links = [];
   if (unsubscribeUrl)
-    links.push({ label: "Unsubscribe", href: unsubscribeUrl });
-  if (manageUrl) links.push({ label: "Manage notifications", href: manageUrl });
+    links.push({ label: copy.unsubscribe, href: unsubscribeUrl });
+  if (manageUrl) links.push({ label: copy.manage, href: manageUrl });
 
   return (
     <Layout
-      preview={pageUpdatePreheader({ status, pageTitle, pageComponents })}
-      brand={statusPageBrand(pageTitle, statusPageUrl ?? manageUrl)}
-      pill={{ tone, label: status }}
+      language={language}
+      preview={pageUpdatePreheader({
+        status,
+        pageTitle,
+        pageComponents,
+        locale,
+      })}
+      brand={statusPageBrand(
+        pageTitle,
+        statusPageUrl ?? manageUrl,
+        undefined,
+        language,
+      )}
+      pill={{ tone, label: copy.status[status] }}
       footer={
         <Footer
-          reason={`You get this because you subscribed to updates from ${pageTitle}.`}
+          language={language}
+          reason={copy.reason(pageTitle)}
           links={links}
         />
       }
     >
       <Eyebrow
         items={[
-          updateIndex ? `Update ${updateIndex}` : undefined,
+          updateIndex ? copy.update(updateIndex) : undefined,
           when,
-          elapsed && elapsed !== "0m" ? `${elapsed} in` : undefined,
+          elapsed && !["0m", "0min"].includes(elapsed)
+            ? copy.elapsed(elapsed)
+            : undefined,
         ]}
       />
       <Heading title={reportTitle} />
@@ -162,17 +180,15 @@ function PageUpdateEmail({
             const impact = componentImpacts?.find((c) => c.name === name);
             return {
               label: name,
-              value: impact ? impactRow[impact.impact].label : null,
-              tone: impact ? impactRow[impact.impact].tone : undefined,
+              value: impact ? copy.impact[impact.impact] : null,
+              tone: impact ? impactTone[impact.impact] : undefined,
             };
           })}
         />
       ) : null}
       <Markdown>{message}</Markdown>
       {statusPageUrl ? (
-        <Actions
-          primary={{ label: "Follow on the status page", href: statusPageUrl }}
-        />
+        <Actions primary={{ label: copy.action, href: statusPageUrl }} />
       ) : null}
     </Layout>
   );

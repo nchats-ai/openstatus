@@ -5,6 +5,8 @@ import { db } from "@openstatus/db/src/db";
 import { page, pageSubscriber } from "@openstatus/db/src/schema";
 import {
   PageSubscriptionEmail,
+  emailLanguage,
+  pageSubscriptionSubject,
   sendEmail,
   statusPageFrom,
 } from "@openstatus/emails";
@@ -115,10 +117,14 @@ export function registerPostPageSubscriber(api: typeof pageSubscribersApi) {
       react: PageSubscriptionEmail({
         link,
         page: _page.title,
+        locale: _page.defaultLocale,
       }),
       from: statusPageFrom(_page.title),
       to: [normalizedEmail],
-      subject: `Confirm your subscription to ${_page.title}`,
+      subject: pageSubscriptionSubject(
+        _page.title,
+        emailLanguage(_page.defaultLocale),
+      ),
     });
 
     const data = PageSubscriberSchema.parse(_statusReportSubscriberUpdate);

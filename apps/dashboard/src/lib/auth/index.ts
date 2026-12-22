@@ -4,7 +4,7 @@ import {
   setupAnalytics,
 } from "@openstatus/analytics";
 import type { User } from "@openstatus/db/src/schema";
-import { WelcomeEmail, sendEmail } from "@openstatus/emails";
+import { WelcomeEmail, personalFrom, sendEmail } from "@openstatus/emails";
 import { syncUserProfile } from "@openstatus/services/user";
 import * as Sentry from "@sentry/nextjs";
 import type { DefaultSession } from "next-auth";
@@ -51,7 +51,7 @@ async function onNewUser(
   if (newUser.tenantId) return;
 
   await sendEmail({
-    from: "Thibault from openstatus <thibault@openstatus.dev>",
+    from: personalFrom("Thibault from openstatus <thibault@openstatus.dev>"),
     subject: "Welcome to openstatus.",
     to: [newUser.email],
     react: WelcomeEmail(),

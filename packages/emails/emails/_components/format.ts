@@ -1,12 +1,25 @@
-// en-US for "Sep" — en-GB abbreviates September as "Sept".
-const time = new Intl.DateTimeFormat("en-US", {
+import type { EmailLanguage } from "./language";
+
+const timeOptions = {
   day: "numeric",
   month: "short",
   hour: "2-digit",
   minute: "2-digit",
   hourCycle: "h23",
   timeZone: "UTC",
-});
+} satisfies Intl.DateTimeFormatOptions;
+
+// en-US for "Sep" — en-GB abbreviates September as "Sept".
+const time = new Intl.DateTimeFormat("en-US", timeOptions);
+const timeByLanguage = {
+  en: time,
+  "pt-BR": new Intl.DateTimeFormat("pt-BR", timeOptions),
+} satisfies Record<EmailLanguage, Intl.DateTimeFormat>;
+
+/** "18 Sep", or "18 de set." in Portuguese. */
+function dayMonth(day: string, month: string, language: EmailLanguage) {
+  return language === "pt-BR" ? `${day} de ${month}` : `${day} ${month}`;
+}
 
 const longDay = new Intl.DateTimeFormat("en-US", {
   weekday: "long",
@@ -29,33 +42,37 @@ function parts(format: Intl.DateTimeFormat, date: Date) {
 }
 
 /** "18 Sep, 12:37 UTC" — no per-user timezone exists, so always UTC. */
-export function formatDateTime(input: Date | string | number): string {
+export function formatDateTime(
+  input: Date | string | number,
+  language: EmailLanguage = "en",
+): string {
   const date = new Date(input);
   if (Number.isNaN(date.getTime())) return String(input);
-  const p = parts(time, date);
-  return `${p("day")} ${p("month")}, ${p("hour")}:${p("minute")} UTC`;
+  const p = parts(timeByLanguage[language], date);
+  return `${dayMonth(p("day"), p("month"), language)}, ${p("hour")}:${p("minute")} UTC`;
 }
 
 /** "12 Oct, 22:00 - 13 Oct, 01:00 UTC"; same-day windows show time only. */
 export function formatDateTimeRange(
   from: Date | string | number,
   to: Date | string | number,
+  language: EmailLanguage = "en",
 ): string {
   const start = new Date(from);
   const end = new Date(to);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
     return `${String(from)} - ${String(to)}`;
   }
-  const s = parts(time, start);
-  const e = parts(time, end);
+  const s = parts(timeByLanguage[language], start);
+  const e = parts(timeByLanguage[language], end);
   const sameDay =
     start.getUTCFullYear() === end.getUTCFullYear() &&
     s("day") === e("day") &&
     s("month") === e("month");
-  const startLabel = `${s("day")} ${s("month")}, ${s("hour")}:${s("minute")}`;
+  const startLabel = `${dayMonth(s("day"), s("month"), language)}, ${s("hour")}:${s("minute")}`;
   const endLabel = sameDay
     ? `${e("hour")}:${e("minute")}`
-    : `${e("day")} ${e("month")}, ${e("hour")}:${e("minute")}`;
+    : `${dayMonth(e("day"), e("month"), language)}, ${e("hour")}:${e("minute")}`;
   return `${startLabel} - ${endLabel} UTC`;
 }
 
@@ -84,15 +101,20 @@ export function formatShortDay(input: Date | string | number): string {
 }
 
 /** "2h 14m" between two instants; minutes only under an hour. */
-export function formatElapsed(from: Date | string, to: Date | string): string {
+export function formatElapsed(
+  from: Date | string,
+  to: Date | string,
+  language: EmailLanguage = "en",
+): string {
   const minutes = Math.max(
     0,
     Math.floor((new Date(to).getTime() - new Date(from).getTime()) / 60_000),
   );
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  if (h === 0) return `${m}m`;
-  if (h < 24) return `${h}h ${m}m`;
+  const unit = language === "pt-BR" ? "min" : "m";
+  if (h === 0) return `${m}${unit}`;
+  if (h < 24) return `${h}h ${m}${unit}`;
   return `${Math.floor(h / 24)}d ${h % 24}h`;
 }
 
