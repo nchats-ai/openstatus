@@ -1,0 +1,294 @@
+---
+category: Reference
+title: HTTP Monitor Reference
+description: Complete technical specification for HTTP/HTTPS endpoint monitoring
+---
+
+An HTTP monitor checks the status of HTTP and HTTPS endpoints. Use it to monitor websites, APIs, webhooks, or any other HTTP-accessible service.
+
+**Use cases:**
+
+- Website uptime monitoring
+- API health checks
+- Webhook endpoint validation
+- CDN performance monitoring
+- Authentication endpoint testing
+
+## Configuration
+
+### URL
+
+**Type:** String (required)  
+**Format:** Full URL including protocol
+
+The URL of the HTTP endpoint you want to monitor.
+
+**Examples:**
+- `https://openstat.us`
+- `https://api.example.com/health`
+- `http://internal-service.local:8080/status`
+
+**Note:** We recommend using HTTPS for better security.
+
+### Method
+
+**Type:** String (required)
+**Default:** `GET`
+
+The HTTP method to use when making the request to the endpoint.
+
+**Available methods:**
+
+- `GET` — retrieve data (most common for health checks).
+- `POST` — send data to create/trigger actions.
+- `PUT` — update existing resources.
+- `DELETE` — remove resources.
+- `HEAD` — like `GET` but without response body.
+- `OPTIONS` — query supported methods.
+- `PATCH` — partial resource updates.
+- `TRACE` — echo request for debugging.
+- `CONNECT` — establish a tunnel to the server.
+
+**Common usage:**
+
+- Health checks: `GET`.
+- API testing: `POST`, `PUT`, `DELETE`.
+- Webhook testing: `POST`.
+
+### Body
+
+**Type:** String (optional)  
+**Available for:** `POST`, `PUT`, `PATCH`, `DELETE` methods
+
+The request body to send with the HTTP request. Supports both text and binary data.
+
+**Text body examples:**
+```json
+{ "key": "value" }
+```
+
+**Binary data:**
+For binary content (e.g., images), use base64 encoding with data URI:
+```
+data:image/jpeg;base64,/9j...
+```
+
+The data URI is only decoded for `POST` requests that set `Content-Type: application/octet-stream`. With any other method or content type the string is sent literally.
+
+**Content type:** Set the appropriate `Content-Type` header (e.g., `application/json`, `application/octet-stream`).
+### Headers
+
+**Type:** Key-value pairs (optional)
+
+Custom HTTP headers to include with your request.
+
+**Common examples:**
+```
+Content-Type: application/json
+Authorization: Bearer your_token_here
+Accept: application/json
+User-Agent: Custom-Agent/1.0
+```
+
+**Use cases:**
+
+- **Authentication** — send API tokens or credentials.
+- **Content negotiation** — specify accepted response formats.
+- **Custom identification** — add tracking or debugging headers.
+
+**Note:** openstatus automatically adds `User-Agent: OpenStatus/1.0` to all requests. You can override it with a custom `User-Agent` header.
+
+**Request ID:** scheduled checks also send `x-openstatus-request-id`, a unique ID that stays the same across every retry of a check. It matches the ID of the check's response log, so you can find a request from your server logs in openstatus. A custom header with the same name is ignored. On-demand test requests don't send it.
+
+Up to 20 headers per monitor.
+
+### Regions
+
+**Type:** Array of strings (optional)
+**Default:** a plan-based selection (4 regions on the free plan, 6 on paid plans)
+**Format:** Region identifiers (e.g., `iad`, `jnb`)
+
+The geographical regions from which the HTTP request will be triggered. This allows for monitoring global availability and performance. See the [Location Reference](/docs/reference/location) for the full list of regions and the IPs to allowlist.
+
+### Frequency
+
+**Type:** String (required)
+**Format:** Duration string (e.g., `30s`, `1m`, `1h`)
+
+The interval at which the HTTP monitor will perform checks. Supported frequencies:
+- `30 seconds`
+- `1 minute`
+- `5 minutes`
+- `10 minutes`
+- `30 minutes`
+- `1 hour`
+
+<Aside>
+Which frequencies you can select depends on your plan: **Hobby** offers `10m`, `30m` and `1h`;
+**Starter** adds `1m` and `5m`; `30s` is **Pro** and **Scale** only. See
+[pricing](https://www.openstatus.dev/pricing) for the full breakdown.
+</Aside>
+
+### Response time thresholds
+
+#### Timeout
+
+**Type:** Duration (optional)
+**Default:** `45 seconds`
+**Range:** 0–300000 ms (5 minutes)
+
+The maximum duration to wait for the HTTP request to complete. If the request exceeds this time, it is considered a failure.
+
+#### Degraded
+
+**Type:** Duration (optional)
+
+The duration after which the HTTP request is considered to be performing in a degraded state. This threshold allows for proactive alerting on performance issues before a complete outage.
+
+### Retry
+
+**Type:** Integer (optional)
+**Default:** `3`
+**Range:** 0–10
+
+The total number of attempts made for each check, including the first one. With `3`, a failing request is tried up to three times in the same region before the check is reported as failed. `0` is treated as the default (`3`); there is no setting that disables retries, so `1` means a single attempt.
+
+### Follow redirects
+
+**Type:** Boolean (optional)
+**Default:** `true`
+
+Whether the checker follows HTTP redirects. When enabled, up to 10 redirects are followed and assertions run against the final response. When disabled, the first response is recorded as-is, so a `301`/`302` is what your status code assertions see.
+
+### Assertions
+
+Assertions let you validate specific aspects of the HTTP response. You can define up to 10 status code, 10 body, and 10 header assertions per monitor. Body assertions come in two flavours: raw text and JSONPath.
+
+#### Configuring assertions in the dashboard
+
+Assertions are added on the monitor form, in the **Assertions** section below **Request Headers**; the section appears once **Monitoring Type** is **HTTP**.
+
+1. Click **Add Status Assertion**, **Add Header Assertion** or **Add Body Assertion**. A new row appears with the type fixed and a default `Equal` comparison.
+2. Pick the comparison, then fill the target:
+   - **Status** — the row pre-fills target `200`. The target must be a status code from 100 to 599.
+   - **Header** — enter the header name in **Header key**, then the expected value in **Target value**.
+   - **Body** — enter the expected text in **Target value**.
+3. Remove a row with the **×** button at its end. Assertions are saved with the monitor.
+
+When you submit the form, openstatus tests the endpoint first. If the request fails or an assertion does not match, a **Still save?** dialog shows the error; **Save** keeps the monitor anyway, **Cancel** returns to the form. JSON body assertions cannot be created in the dashboard — see the caution below.
+
+#### Body assertions
+
+Validate the content of the HTTP response body.
+
+**Comparisons:**
+
+- `Contains` — the response body must include the specified string.
+- `Not Contains` — the response body must not include the specified string.
+- `Equal` — the response body must exactly match the specified string.
+- `Not Equal` — the response body must not exactly match the specified string.
+- `Empty` — the response body must be empty.
+- `Not Empty` — the response body must not be empty.
+- `Greater Than` / `Greater Than or Equal` — lexicographic comparison against the target.
+- `Less Than` / `Less Than or Equal` — lexicographic comparison against the target.
+
+#### JSON body assertions
+
+Validate a single value inside a JSON response body, addressed by a
+[JSONPath](https://www.npmjs.com/package/jsonpath-plus) expression. The extracted value is
+compared as a string, using the same comparators as body assertions.
+
+| Field | Description |
+|---|---|
+| `path` | JSONPath expression, e.g. `$.status` or `$.data.items[0].id`. |
+| `compare` | Any body-assertion comparator. |
+| `target` | Expected value. |
+
+A body that fails to parse as JSON fails the assertion.
+
+<Aside type="caution">
+JSON body assertions cannot currently be created from any surface. The checker evaluates them,
+and a monitor that already stores one keeps working, but none of the write paths accept one:
+the dashboard's assertion editor offers status, header, and (text) body assertions only; the v1
+REST API leaves the JSON body variant out of its assertion union; and the ConnectRPC API,
+the SDKs, and the Terraform provider have no equivalent message.
+
+One consequence is worth knowing if you hold an existing JSON body assertion: reading such a
+monitor back over ConnectRPC reports it as a plain body assertion, with the JSONPath dropped.
+The stored assertion itself is unchanged and the checker still evaluates the path.
+</Aside>
+
+#### Status code assertions
+
+Validate the HTTP status code of the response. The target must be a valid status code, 100–599.
+
+**Comparisons:**
+
+- `Equal` — the status code must be exactly the specified value.
+- `Not Equal` — the status code must not be the specified value.
+- `Greater Than` — the status code must be greater than the specified value.
+- `Greater Than or Equal` — the status code must be greater than or equal to the specified value.
+- `Less Than` — the status code must be less than the specified value.
+- `Less Than or Equal` — the status code must be less than or equal to the specified value.
+
+#### Header assertions
+
+Validate the presence or content of specific HTTP response headers.
+
+**Purpose:** verify cache headers, check security headers (e.g., `X-Frame-Options`), validate content type.
+
+**Comparisons:**
+
+- `Contains` — a header's value must include the specified string.
+- `Not Contains` — a header's value must not include the specified string.
+- `Equal` — a header's value must exactly match the specified string.
+- `Not Equal` — a header's value must not exactly match the specified string.
+- `Empty` — a header's value must be empty or the header must not be present.
+- `Not Empty` — a header's value must not be empty.
+- `Greater Than` / `Greater Than or Equal` — lexicographic comparison against the target.
+- `Less Than` / `Less Than or Equal` — lexicographic comparison against the target.
+
+**Example use cases:**
+
+- Verify `Cache-Control` headers are present and correct.
+- Check for the existence of security-related headers like `Strict-Transport-Security`.
+- Validate the `Content-Type` header in API responses.
+
+### OpenTelemetry
+
+Configures the export of monitoring metrics to an OpenTelemetry-compatible observability platform.
+
+#### OTLP endpoint
+
+**Type:** String (optional)
+**Protocol:** HTTP only
+
+The OTLP (OpenTelemetry Protocol) endpoint URL where collected metrics should be exported.
+
+**Example:** `https://otlp.example.com/v1/metrics`
+
+#### OTLP headers
+
+**Type:** Key-value pairs (optional)
+
+Custom headers to include when sending metrics to your OTLP endpoint. Commonly used for authentication or tenant identification.
+
+**Common example:**
+```
+Authorization: Bearer <your_token>
+```
+
+### Public
+
+**Type:** Boolean
+**Default:** `false`
+
+**Deprecated.** Status pages no longer read this field. A monitor can be attached to several status pages, so whether its stats are public is now set on each [page component](/docs/reference/page-components#visibility). When the setting moved, every monitor component copied this value, so existing pages kept their visibility.
+
+The field is still accepted by the API and Terraform so existing configurations keep working, and it is shown read-only in the monitor's settings.
+
+## Related resources
+
+- **[Create your first monitor](/docs/tutorial/create-your-first-monitor)** — step-by-step tutorial on setting up a monitor.
+- **[CLI reference](/docs/reference/cli-reference)** — manage monitors programmatically from the command line.
+- **[Response logs and data retention](/docs/concept/response-logs-and-retention)** — what each check stores, when the body is kept, and how long logs last per plan.

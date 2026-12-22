@@ -1,0 +1,69 @@
+openapi: 3.1.0
+info:
+  description: OpenStatus is a open-source status page platform with global uptime monitoring.
+    The OpenStatus API allows you to interact with the OpenStatus platform programmatically.
+    To get started you need to create an account on https://www.openstatus.dev/ and create an api token in your settings.
+    Requests are rate limited per API key or token (600 per minute, 100 per 10 seconds); exceeding a limit returns HTTP 429 with a Retry-After header.
+    See https://www.openstatus.dev/docs/reference/api-rate-limits.
+  title: OpenStatus API
+  version: v2.0.0
+  contact:
+    email: ping@openstatus.dev
+    url: https://www.openstatus.dev
+servers:
+  - url: https://api.openstatus.dev
+    description: Production
+externalDocs:
+  description: OpenStatus Documentation
+  url: https://www.openstatus.dev/docs
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-openstatus-key
+security:
+  - ApiKeyAuth: []
+tags:
+  - name: MonitorService
+    description: |
+      Create, update, delete, and query monitors. Supports HTTP, TCP, and DNS monitor types
+      with configurable check intervals, regions, assertions, and alerting thresholds.
+  - name: EnvironmentVariableService
+    description: |
+      Store values once per workspace and reference them as {{KEY}} in a monitor's URL,
+      header values and body. The value is filled in when the check runs. One variable per key.
+  - name: StatusPageService
+    description: |
+      Manage public status pages with components, component groups, and email subscribers.
+      Includes endpoints for retrieving full page content and aggregated status.
+  - name: NotificationService
+    description: |
+      Configure notification channels (Slack, Discord, PagerDuty, email, webhooks, etc.)
+      and associate them with monitors. Supports 12 notification providers.
+  - name: StatusReportService
+    description: |
+      Create and manage public status reports with status updates. Reports follow a lifecycle:
+      investigating -> identified -> monitoring -> resolved.
+  - name: IncidentService
+    description: |
+      Declare and run incidents: lifecycle (open -> mitigated -> resolved, or canceled),
+      timeline notes, a linked status report, and the postmortem.
+  - name: PlaybookService
+    description: |
+      Read and write the team's playbooks: how they run incidents, write on the status
+      page, schedule maintenance and write postmortems. One playbook per slug.
+  - name: WebhookService
+    description: |
+      Register webhook endpoints that receive the workspace's events, signed per Standard
+      Webhooks, and inspect and replay the deliveries sent to them.
+  - name: EventService
+    description: |
+      Read the workspace's events: what changed on status reports, maintenances and
+      incidents. The same envelope webhook endpoints receive.
+  - name: MaintenanceService
+    description: |
+      Schedule maintenance windows for status page components. Subscribers can be
+      notified automatically when maintenance is created.
+  - name: HealthService
+    description: Health check endpoint for load balancer probes. No authentication required.

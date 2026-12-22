@@ -1,0 +1,212 @@
+---
+title: "How to Migrate from Atlassian Statuspage to openstatus"
+description: "Import your Atlassian Statuspage components, incidents, maintenances and email subscribers into openstatus, then keep your domain and your JSON endpoints. What the importer does, step by step."
+author: "openstatus"
+publishedAt: "2026-03-27"
+updatedAt: "2026-12-14"
+category: "alternative"
+faq:
+  - question: "What does the Statuspage importer bring over?"
+    answer: "Components, component groups, incidents with every update and the component impact of each update, postmortems, scheduled maintenances, and email subscribers with their component selections. You choose which of these to import after the preview."
+  - question: "What is not imported from Statuspage?"
+    answer: "SMS, Slack, Microsoft Teams and webhook subscribers, system metrics, incident templates, page design and custom code, and team members. Statuspage has no monitors to import: components arrive as static components and you connect an openstatus monitor to them."
+  - question: "Can I preview the import before committing?"
+    answer: "Yes. The preview reads your Statuspage account and shows the number of components, incidents, maintenances and subscribers it found, plus any warnings. Nothing is written until you click Import."
+  - question: "Are my subscribers emailed during the import?"
+    answer: "No. The import writes subscribers and past incidents to your page without sending notifications. Imported email subscribers are stored as confirmed, so they receive the next status report you publish."
+  - question: "Can I run the import more than once?"
+    answer: "Yes. A second run skips what is already there: components and groups are matched by name, subscribers by email, incidents by title and the time of their first update, and maintenances by title and window."
+  - question: "Will scripts that read my Statuspage API keep working?"
+    answer: "Scripts that read the public API do. An openstatus page serves /api/v2/summary.json, status.json, components.json, incidents.json and the scheduled-maintenances endpoints in the shape Statuspage returns. Ids are different, and the authenticated Statuspage manage API is not emulated."
+howto:
+  totalTime: "PT15M"
+  steps:
+    - name: "Create a status page in openstatus"
+      text: "Sign up, create a status page, and pick a plan with room for your components. The importer adds to this page."
+    - name: "Copy your Statuspage API key"
+      text: "In Statuspage, select your avatar, then API info. Copy an API key and, if the account has more than one page, the Page ID."
+    - name: "Preview the import"
+      text: "In the openstatus dashboard open Status Pages, select your page, open Components and scroll to Import. Select Atlassian Statuspage, paste the API key and click Preview Import."
+    - name: "Choose what to import and run it"
+      text: "Review the counts. Keep or switch off incidents and maintenances, components, and subscribers. Subscribers are off until you switch them on. Click Import."
+    - name: "Connect monitors and move your domain"
+      text: "Attach an openstatus monitor to each imported component, add your custom domain to the page and update the CNAME record."
+---
+
+This guide moves a status page from Atlassian Statuspage to openstatus with the built-in importer. It says what the importer does today, what it leaves behind, and what to do before you change your DNS.
+
+If you are still deciding, [Atlassian Statuspage vs openstatus](/compare/statuspage) has the prices and the feature differences.
+
+## What gets imported
+
+The importer reads the Statuspage REST API with your API key.
+
+| From Statuspage | To openstatus | Notes |
+| --- | --- | --- |
+| Components | Components | Name, description and order. Created as `static`, with no monitor attached. |
+| Component groups | Component groups | Components stay in their group. |
+| Incidents | Status reports | Every update, with its status, text and time. |
+| Affected components of an update | Component impact | Operational, degraded performance, partial outage or major outage, per component and update. |
+| Postmortem | Status report update | Added to the report's last update under a "Postmortem" heading. |
+| Scheduled maintenances | Maintenances | Title, start and end. The update texts become the maintenance message. |
+| Email subscribers | Subscribers | Stored as confirmed, with their component selections. Off until you switch it on. |
+
+### What is not imported
+
+- **SMS, Slack, Microsoft Teams and webhook subscribers.** Only subscribers in Statuspage's `email` mode come over. The preview tells you how many others it found.
+- **Monitors.** Statuspage does not have any. See [Connect monitors](#connect-monitors-to-components) below.
+- **System metrics, incident templates and team members.**
+- **Page design.** Custom CSS, HTML and JavaScript stay behind. Pick a theme in openstatus instead.
+- **Page settings, when you import into an existing page.** The dashboard importer adds to the page you opened it from, so that page keeps its own title, slug and custom domain.
+
+### Incident status mapping
+
+| Statuspage status | openstatus status |
+| --- | --- |
+| `investigating` | `investigating` |
+| `identified` | `identified` |
+| `monitoring` | `monitoring` |
+| `resolved` | `resolved` |
+| `postmortem` | `resolved` |
+| `scheduled` | `investigating` |
+| `in_progress` | `investigating` |
+| `verifying` | `monitoring` |
+| `completed` | `resolved` |
+
+A status report takes the status of its last update. An incident with a `scheduled_for` date is imported as a maintenance, not as a status report.
+
+## Before you start
+
+- **Plan limits apply to the import.** Components count against your plan: 3 on the free plan, 20 on Starter, 50 on Pro. Subscribers and custom domains need a paid plan. A warning in the preview does not stop the import: anything over a limit, and any SMS, Slack or webhook subscriber, is skipped and listed in the result.
+- **You need a Statuspage API key.** Any team member can view existing keys. Only an account owner can create one.
+- **Lower the TTL on your status domain** a day ahead if you plan to move the domain, so the switch is quick.
+
+## Step by step
+
+### 1. Create a status page in openstatus
+
+Sign up at [app.openstatus.dev](https://app.openstatus.dev) and create a status page. The importer writes into this page. Choose the slug you want now: the Statuspage subdomain is not copied over.
+
+### 2. Copy your Statuspage API key
+
+In Statuspage, select your avatar, then **API info**. Copy an API key.
+
+If the account has more than one page, copy the **Page ID** of the page you want from the same screen. Without a Page ID the importer reads every page in the account and puts all of their components and incidents into your one openstatus page.
+
+<Image src="/assets/posts/import-from-statuspage-betterstack-instatus/atlassian-statuspage-api-key.png" alt="Atlassian Statuspage API settings page showing organization API keys and Page IDs" />
+
+### 3. Preview the import
+
+In the dashboard, open [**Status Pages > Components**](https://app.openstatus.dev/status-pages/_/components#import) for your page and scroll to **Import**.
+
+1. Select **Atlassian Statuspage**.
+2. Paste the API key.
+3. Enter the Page ID, if you copied one.
+4. Click **Preview Import**.
+
+The preview shows a count for each kind of record it found: component groups, components, status reports, maintenances and subscribers. Nothing has been written yet.
+
+<Image src="/assets/posts/import-from-statuspage-betterstack-instatus/atlassian-statuspage.png" alt="openstatus import form for Atlassian Statuspage with preview summary and import toggles" />
+
+### 4. Choose what to import and run it
+
+Three switches appear under the preview:
+
+- **Status Reports & Maintenances**: on by default. Incidents and scheduled maintenances are one switch.
+- **Components**: on by default. Includes groups.
+- **Subscribers**: off by default. Switch it on to bring your email subscribers.
+
+Click **Import**. The importer writes groups and components first, then incidents, maintenances and subscribers, so that each record can point at its components. If one phase fails, the phases before it are kept and you can run the import again: it skips what already exists.
+
+Nobody is notified during the import. Past incidents are written as history, and imported subscribers hear from you the next time you publish.
+
+## After the import
+
+### Connect monitors to components
+
+Imported components are static: they change when you change them, as they did on Statuspage. To have a component follow a real check:
+
+1. Create a [monitor](/uptime-monitoring) for the endpoint behind the component.
+2. In [**Status Pages > Components**](https://app.openstatus.dev/status-pages/_/components), edit the component and select the monitor.
+
+This is the part Statuspage cannot do on its own, and the reason most teams move.
+
+### Check your subscribers
+
+Open [**Status Pages > Subscribers**](https://app.openstatus.dev/status-pages/_/subscribers) and compare the count with the number of email subscribers in Statuspage. Subscribers who picked individual components keep that selection.
+
+### Move your custom domain
+
+Add the domain under [**Status Pages > Settings**](https://app.openstatus.dev/status-pages/_/edit#custom-domain), then change the CNAME record at your DNS provider from Statuspage to the target shown there. The [status page reference](/docs/reference/status-page) lists the records.
+
+Keep the Statuspage subscription until the new record has propagated and you have published a test maintenance on the new page.
+
+### Keep your JSON consumers working
+
+Internal dashboards, Slack bots and uptime tools often poll a Statuspage's public API. An openstatus page answers on the same paths, so they keep working once the domain points at openstatus:
+
+| Path | Contents |
+| --- | --- |
+| `/api/v2/summary.json` | Page, status, components, unresolved incidents, upcoming and active maintenances |
+| `/api/v2/status.json` | Page and overall status |
+| `/api/v2/components.json` | Components and groups |
+| `/api/v2/incidents.json` | The 50 most recent incidents |
+| `/api/v2/incidents/unresolved.json` | Unresolved incidents |
+| `/api/v2/scheduled-maintenances.json` | The 50 most recent maintenances |
+| `/api/v2/scheduled-maintenances/upcoming.json` | Maintenances that have not started |
+| `/api/v2/scheduled-maintenances/active.json` | Maintenances in progress |
+
+The keys and status values match Statuspage's public API. Two things differ: ids are openstatus ids, so a script that stored a Statuspage component id needs the new one, and timestamps are in UTC. The authenticated manage API (`api.statuspage.io/v1`) is not emulated; use the [openstatus API](/tooling/api) or the [CLI](/tooling/cli) for writes.
+
+A password-protected or otherwise private page protects these endpoints the same way it protects the page.
+
+## Video walkthrough
+
+A full migration from Atlassian Statuspage to openstatus, recorded in real time.
+
+<ShowcaseYouTube href="https://www.youtube.com/embed/fsjfnihLjDU" title="Migration speedrun: Atlassian Statuspage to openstatus" />
+
+## Further Reading
+
+- [Atlassian Statuspage vs openstatus](/compare/statuspage)
+- [Docs: How to Import a Status Page](/docs/guides/how-to-import-status-page)
+- [Blog: Import from Statuspage, Betterstack, and Instatus](/blog/import-from-statuspage-betterstack-instatus)
+- [Top Five Atlassian Statuspage Alternatives](/guides/top-five-atlassian-statuspage-alternatives)
+
+## Frequently asked questions
+
+<Details summary="What does the Statuspage importer bring over?">
+
+Components, component groups, incidents with every update and the component impact of each update, postmortems, scheduled maintenances, and email subscribers with their component selections. You choose which of these to import after the preview.
+
+</Details>
+
+<Details summary="What is not imported from Statuspage?">
+
+SMS, Slack, Microsoft Teams and webhook subscribers, system metrics, incident templates, page design and custom code, and team members. Statuspage has no monitors to import: components arrive as static components and you connect an openstatus monitor to them.
+
+</Details>
+
+<Details summary="Can I preview the import before committing?">
+
+Yes. The preview reads your Statuspage account and shows the number of components, incidents, maintenances and subscribers it found, plus any warnings. Nothing is written until you click Import.
+
+</Details>
+
+<Details summary="Are my subscribers emailed during the import?">
+
+No. The import writes subscribers and past incidents to your page without sending notifications. Imported email subscribers are stored as confirmed, so they receive the next status report you publish.
+
+</Details>
+
+<Details summary="Can I run the import more than once?">
+
+Yes. A second run skips what is already there: components and groups are matched by name, subscribers by email, incidents by title and the time of their first update, and maintenances by title and window.
+
+</Details>
+
+<Details summary="Will scripts that read my Statuspage API keep working?">
+
+Scripts that read the public API do. An openstatus page serves /api/v2/summary.json, status.json, components.json, incidents.json and the scheduled-maintenances endpoints in the shape Statuspage returns. Ids are different, and the authenticated Statuspage manage API is not emulated.
+
+</Details>

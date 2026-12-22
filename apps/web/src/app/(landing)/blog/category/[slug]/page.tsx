@@ -1,0 +1,66 @@
+import { Text } from "@openstatus/ui/components/custom/text";
+import type { Metadata } from "next";
+
+import { JsonLd } from "@/components/common/json-ld";
+import { ContentCategory } from "@/components/content/listing/category";
+import { ContentList } from "@/components/content/listing/list";
+import { Prose } from "@/components/content/prose";
+import { categorySection, sections } from "@/content/sections";
+import { getBlogPosts } from "@/content/utils";
+import { getListingMetadata } from "@/lib/metadata/shared-metadata";
+import {
+  createJsonLDGraph,
+  getJsonLDItemList,
+  getJsonLDOrganization,
+  getJsonLDSectionBreadcrumb,
+} from "@/lib/metadata/structured-data";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  return getListingMetadata(categorySection(sections.blog, slug));
+}
+
+export const dynamicParams = false;
+
+export async function generateStaticParams() {
+  const posts = getBlogPosts();
+  const categories = [...new Set(posts.map((post) => post.metadata.category))];
+
+  return categories.map((category) => ({
+    slug: category.toLowerCase(),
+  }));
+}
+
+export default async function BlogCategoryPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const allBlogs = getBlogPosts();
+  const filteredBlogs = allBlogs.filter(
+    (post) => post.metadata.category.toLowerCase() === slug.toLowerCase(),
+  );
+
+  const category = categorySection(sections.blog, slug);
+  const jsonLDGraph = createJsonLDGraph([
+    getJsonLDOrganization(),
+    getJsonLDSectionBreadcrumb(sections.blog, category),
+    getJsonLDItemList(filteredBlogs, "/blog"),
+  ]);
+
+  return (
+    <Prose as="div">
+      <JsonLd graph={jsonLDGraph} />
+      <Text as="h1" transform="capitalize">
+        {category.label}
+      </Text>
+      <ContentCategory data={allBlogs} prefix="/blog" />
+      <ContentList data={filteredBlogs} prefix="/blog" />
+    </Prose>
+  );
+}

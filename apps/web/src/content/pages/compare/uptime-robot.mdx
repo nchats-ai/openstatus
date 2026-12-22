@@ -1,0 +1,138 @@
+---
+title: "UptimeRobot vs openstatus"
+publishedAt: "2025-11-10"
+updatedAt: "2026-12-14"
+author: "openstatus"
+description: "An open-source UptimeRobot alternative: uptime checks from up to 27 regions, a status page on your own domain with subscribers, and one flat price with unlimited team members. UptimeRobot gives you more monitors for less."
+category: "company"
+seo:
+  title: "Open-source UptimeRobot alternative: UptimeRobot vs openstatus"
+faq:
+  - question: "Is there an open-source alternative to UptimeRobot?"
+    answer: "openstatus is open source under AGPL-3.0. You can use the hosted service or self-host it with Docker. UptimeRobot is a hosted, closed-source service."
+  - question: "Is openstatus cheaper than UptimeRobot?"
+    answer: "Not per monitor. UptimeRobot's free plan has 50 monitors and its Solo plan starts at €10/month for 10 monitors, while openstatus Starter is $30/month for 20 monitors. openstatus costs less once several people need to log in: UptimeRobot Team includes 3 seats and Scale includes 5, and openstatus paid plans have unlimited team members. Prices checked December 2026."
+  - question: "Does UptimeRobot check from multiple locations?"
+    answer: "Yes. UptimeRobot re-checks a failure from other data centers on every plan, and paid plans can check one monitor from up to four regions: North America, Europe, Asia and Australia. openstatus runs each check from the regions you select, up to six on Starter and all 27 on Pro, and shows the result per region."
+  - question: "Do both include a status page?"
+    answer: "Yes. UptimeRobot's free plan has basic status pages, Solo adds three pages on your own domain and Team makes them white-label. openstatus Starter includes one status page on your own domain with email subscribers, maintenance windows and status reports; more pages are $20/month each."
+  - question: "How do I move from UptimeRobot to openstatus?"
+    answer: "Recreate your monitors in the dashboard, or define them in YAML and apply them with the CLI. There is no UptimeRobot importer. The migration guide walks through it."
+---
+
+## Looking for an open-source UptimeRobot alternative?
+
+**TL;DR:** UptimeRobot is the cheapest way to watch a lot of URLs: 50 monitors for free. Openstatus is open source, checks every monitor from several regions at once, and puts those checks behind a status page your customers can subscribe to. It costs more per monitor and less per teammate.
+
+UptimeRobot's free plan is hard to argue with. If you need to know whether fifty sites respond, use it.
+
+Openstatus is built for a different job: a status page your customers trust because real checks stand behind it. Three things follow from that.
+
+- **Open source.** The code is AGPL-3.0 and public. You can read how a check is run, self-host the whole product, or on Pro run a [private location](/docs/reference/private-location) inside your own network and export check results over OpenTelemetry. UptimeRobot is a hosted service only.
+- **Every region, every time.** A monitor runs from each region you select on every interval, and the dashboard shows latency and status per region. A timeout in Sydney while Frankfurt is fine is something you can see.
+- **One price for the team.** Paid plans have unlimited team members. On UptimeRobot, Team includes three seats and Scale five, and further login seats are billed per seat.
+
+## Feature Comparison
+
+| Feature                     | openstatus                              | UptimeRobot                               |
+| --------------------------- | --------------------------------------- | ----------------------------------------- |
+| Open source                 | Yes (AGPL-3.0)                          | No                                        |
+| Self-hosting                | Yes                                     | No                                        |
+| Check regions               | 27, across three cloud providers        | Four regions on paid plans                |
+| Regions per monitor         | Up to 6 (Starter), all 27 (Pro)         | Up to 4 on paid plans                     |
+| Fastest check               | 1 min (Starter), 30 sec (Pro)           | 60 sec (Solo), 30 sec (Team), 15 sec (Scale) |
+| Status page on your domain  | Yes, from Starter                       | Yes, from Solo                            |
+| Team members                | Unlimited on paid plans                 | 3 seats (Team), 5 (Scale), more per seat  |
+| Monitoring as code          | YAML and CLI, Terraform                 | API and CLI                               |
+| MCP server for AI agents    | Yes                                     | Yes                                       |
+
+## Pricing Comparison
+
+|                 | openstatus                     | UptimeRobot                              |
+| --------------- | ------------------------------ | ---------------------------------------- |
+| Free plan       | 1 monitor, 10-minute checks    | 50 monitors, 5-minute checks             |
+| First paid plan | $30/mo: 20 monitors, 1-minute checks | €10/mo: 10 monitors, 60-second checks (Solo) |
+| Team plan       | $100/mo: 50 monitors, 30-second checks (Pro) | €41/mo: 100 monitors, 30-second checks, 3 seats (Team) |
+| Team members    | Unlimited on paid plans        | Seats included by plan, more per seat    |
+| Status pages    | 1 on Starter, 5 on Pro, $20/mo each after | 3 on Solo, 100 on Team             |
+
+UptimeRobot figures are monthly-billing list prices from uptimerobot.com/pricing, shown in euros and checked December 2026. Annual billing is about 15% less.
+
+UptimeRobot is cheaper per monitor at every tier. Openstatus is the better deal when the team is larger than the seats on your UptimeRobot plan, or when the status page is the point and the monitors are there to keep it honest.
+
+## When to Choose openstatus
+
+- You want an **open-source** monitor you can audit or self-host
+- Your status page is customer-facing and you want **subscribers**, maintenance windows and status reports on your own domain
+- More than a handful of people need access and you do not want to buy seats
+- You want per-region results for every check
+- You define monitors in a repository and apply them from CI
+
+## When to Choose UptimeRobot
+
+- You have **many URLs** and a small budget: 50 monitors are free
+- You need **15-second checks**
+- You only need a basic status page, or none
+
+## Switching from UptimeRobot to openstatus
+
+1. **Sign up** for a free openstatus account, no credit card required
+2. **Recreate your monitors** in the dashboard, or write them as YAML and apply them with the [CLI](/tooling/cli)
+3. **Set up your status page** and connect each component to its monitor
+4. **Configure alerts**: Slack, Discord, email, PagerDuty, Opsgenie and more
+
+There is no importer for UptimeRobot. The [migration guide](/guides/migrate-from-uptime-robot) has the details.
+
+## Related Resources
+
+- [How to migrate from UptimeRobot to openstatus](/guides/migrate-from-uptime-robot)
+- [Uptime monitoring](/uptime-monitoring)
+- [Status page](/status-page)
+- [Self-hosting openstatus](/docs/guides/self-hosting-openstatus)
+- [A hosted Uptime Kuma alternative](/guides/hosted-uptime-kuma-alternative)
+- [Why Uptime Percentage Is Misleading](/guides/why-uptime-percentage-is-misleading)
+- [Check any URL from every region](/play/checker)
+- [Pricing](/pricing)
+
+## Frequently asked questions
+
+<Details summary="Is there an open-source alternative to UptimeRobot?">
+
+openstatus is open source under AGPL-3.0. You can use the hosted service or self-host it with Docker. UptimeRobot is a hosted, closed-source service.
+
+</Details>
+
+<Details summary="Is openstatus cheaper than UptimeRobot?">
+
+Not per monitor. UptimeRobot's free plan has 50 monitors and its Solo plan starts at €10/month for 10 monitors, while openstatus Starter is $30/month for 20 monitors. openstatus costs less once several people need to log in: UptimeRobot Team includes 3 seats and Scale includes 5, and openstatus paid plans have unlimited team members. Prices checked December 2026.
+
+</Details>
+
+<Details summary="Does UptimeRobot check from multiple locations?">
+
+Yes. UptimeRobot re-checks a failure from other data centers on every plan, and paid plans can check one monitor from up to four regions: North America, Europe, Asia and Australia. openstatus runs each check from the regions you select, up to six on Starter and all 27 on Pro, and shows the result per region.
+
+</Details>
+
+<Details summary="Do both include a status page?">
+
+Yes. UptimeRobot's free plan has basic status pages, Solo adds three pages on your own domain and Team makes them white-label. openstatus Starter includes one status page on your own domain with email subscribers, maintenance windows and status reports; more pages are $20/month each.
+
+</Details>
+
+<Details summary="How do I move from UptimeRobot to openstatus?">
+
+Recreate your monitors in the dashboard, or define them in YAML and apply them with the CLI. There is no UptimeRobot importer. The migration guide walks through it.
+
+</Details>
+
+---
+
+Open-source uptime checks, with the status page they belong to
+
+<Actions source="compare-uptimerobot">
+  <ButtonLink href="https://app.openstatus.dev" variant="default">Get started free</ButtonLink>
+  <ButtonLink href="/play/checker" variant="ghost">Check a URL from every region</ButtonLink>
+</Actions>
+
+---

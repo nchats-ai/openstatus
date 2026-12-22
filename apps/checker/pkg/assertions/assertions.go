@@ -1,0 +1,128 @@
+package assertions
+
+import (
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/openstatushq/openstatus/apps/checker/request"
+)
+
+type BodyString struct {
+	AssertionType request.AssertionType    `json:"type"`
+	Comparator    request.StringComparator `json:"compare"`
+	Target        string                   `json:"target"`
+}
+
+type StatusTarget struct {
+	AssertionType request.AssertionType    `json:"type"`
+	Comparator    request.NumberComparator `json:"compare"`
+	Target        int64                    `json:"target"`
+}
+
+type HeaderTarget struct {
+	AssertionType request.AssertionType    `json:"type"`
+	Comparator    request.StringComparator `json:"compare"`
+	Target        string                   `json:"target"`
+	Key           string                   `json:"key"`
+}
+
+type StringTargetType struct {
+	Comparator request.StringComparator `json:"compare"`
+	Target     string                   `json:"target"`
+}
+
+type RecordTarget struct {
+	Comparator request.RecordComparator `json:"compare"`
+	Target     string                   `json:"target"`
+	Key        request.Record           `json:"key"`
+}
+
+func (target StringTargetType) StringEvaluate(s string) bool {
+	switch target.Comparator {
+	case request.StringContains:
+		return strings.Contains(s, target.Target)
+	case request.StringNotContains:
+		return !strings.Contains(s, target.Target)
+	case request.StringEmpty:
+		return s == ""
+	case request.StringNotEmpty:
+		return s != ""
+	case request.StringEquals:
+		return s == target.Target
+	case request.StringNotEquals:
+		return s != target.Target
+	case request.StringGreaterThan:
+		return s > target.Target
+	case request.StringGreaterThanEqual:
+		return s >= target.Target
+	case request.StringLowerThan:
+		return s < target.Target
+	case request.StringLowerThanEqual:
+		return s <= target.Target
+	}
+
+	return false
+}
+
+func (target HeaderTarget) HeaderEvaluate(s string) bool {
+	headers := make(map[string]any)
+
+	if err := json.Unmarshal([]byte(s), &headers); err != nil {
+		return false
+	}
+
+	for key, value := range headers {
+		if strings.EqualFold(key, target.Key) {
+			t := StringTargetType{Comparator: target.Comparator, Target: target.Target}
+			return t.StringEvaluate(fmt.Sprintf("%v", value))
+		}
+	}
+
+	return false
+}
+
+func (target StatusTarget) StatusEvaluate(value int64) bool {
+	switch target.Comparator {
+	case request.NumberEquals:
+		return target.Target == value
+	case request.NumberNotEquals:
+		return target.Target != value
+	case request.NumberGreaterThan:
+		return value > target.Target
+	case request.NumberGreaterThanEqual:
+		return value >= target.Target
+	case request.NumberLowerThan:
+		return value < target.Target
+	case request.NumberLowerThanEqual:
+		return value <= target.Target
+	default:
+		return false
+	}
+}
+
+func (target RecordTarget) RecordEvaluate(s []string) bool {
+	switch target.Comparator {
+	case request.RecordEquals:
+		return slices.Contains(s, target.Target)
+	case request.RecordNotEquals:
+		return !slices.Contains(s, target.Target)
+	case request.RecordContains:
+		for _, record := range s {
+			if strings.Contains(record, target.Target) {
+				return true
+			}
+		}
+		return false
+	case request.RecordNotContains:
+		for _, record := range s {
+			if strings.Contains(record, target.Target) {
+				return false
+			}
+		}
+		return true
+	default:
+		return false
+	}
+}

@@ -1,0 +1,324 @@
+package handlers
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/cenkalti/backoff/v5"
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	"github.com/openstatushq/openstatus/apps/checker/checker"
+	otelOS "github.com/openstatushq/openstatus/apps/checker/pkg/otel"
+	"github.com/openstatushq/openstatus/apps/checker/request"
+	"github.com/rs/zerolog/log"
+)
+
+// Only used for Tinybird.
+type TCPData struct {
+	ID            string `json:"id"`
+	Timing        string `json:"timing"`
+	ErrorMessage  string `json:"errorMessage"`
+	Region        string `json:"region"`
+	Trigger       string `json:"trigger"`
+	URI           string `json:"uri"`
+	RequestStatus string `json:"requestStatus,omitempty"`
+
+	RequestId     int64 `json:"requestId,omitempty"`
+	WorkspaceID   int64 `json:"workspaceId"`
+	MonitorID     int64 `json:"monitorId"`
+	Timestamp     int64 `json:"timestamp"`
+	Latency       int64 `json:"latency"`
+	CronTimestamp int64 `json:"cronTimestamp"`
+
+	Attempts int `json:"attempts,omitempty"`
+
+	Error uint8 `json:"error"`
+}
+
+func (h Handler) TCPHandler(c *gin.Context) {
+	ctx := c.Request.Context()
+
+	if !h.acceptCron(c) {
+		return
+	}
+
+	var req request.TCPCheckerRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		log.Ctx(ctx).Error().Err(err).Msg("failed to decode checker request")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
+
+		return
+	}
+
+	setCheckerEvent(c, req.URI, req.WorkspaceID, req.MonitorID, cronTrigger(req.Trigger), "tcp")
+
+	response, err := h.RunTCPCheck(ctx, req)
+	if respondInvalid(c, err) {
+		return
+	}
+
+	returnData := c.Query("data")
+	if returnData == "true" {
+		c.JSON(http.StatusOK, response)
+
+		return
+	}
+
+	c.JSON(http.StatusOK, nil)
+}
+
+var pingTCP = checker.PingTCP
+
+// RunTCPCheck probes and records one cron TCP check. A nil error means the
+// result was recorded, whether the monitor passed or not.
+func (h Handler) RunTCPCheck(ctx context.Context, req request.TCPCheckerRequest) (checker.TCPResponse, error) {
+	dataSourceName := "tcp_response__v0"
+
+	ctx = withMonitorLogger(ctx, req.MonitorID, req.WorkspaceID)
+
+	var response checker.TCPResponse
+
+	workspaceId, err := strconv.ParseInt(req.WorkspaceID, 10, 64)
+	if err != nil {
+		return response, InvalidRequestError{Reason: "invalid request"}
+	}
+
+	monitorId, err := strconv.ParseInt(req.MonitorID, 10, 64)
+	if err != nil {
+		return response, InvalidRequestError{Reason: "invalid request"}
+	}
+
+	trigger := cronTrigger(req.Trigger)
+
+	var retry int
+	if req.Retry > 0 {
+		retry = int(req.Retry)
+	} else {
+		retry = 3
+	}
+
+	var recordErr error
+
+	var called int
+
+	op := func() (struct{}, error) {
+		called++
+		res, err := pingTCP(ctx, req.Timeout, req.URI)
+
+		if err != nil {
+			if ctx.Err() != nil {
+				return struct{}{}, backoff.Permanent(ctx.Err())
+			}
+			wrapped := fmt.Errorf("unable to check tcp %w", err)
+			if errors.Is(err, checker.ErrPrivateTarget) {
+				return struct{}{}, backoff.Permanent(wrapped)
+			}
+			return struct{}{}, wrapped
+		}
+
+		timingAsString, err := json.Marshal(res)
+		if err != nil {
+			return struct{}{}, fmt.Errorf("error while parsing timing data %s: %w", req.URI, err)
+		}
+
+		latency := res.TCPDone - res.TCPStart
+
+		id, err := uuid.NewV7()
+		if err != nil {
+			return struct{}{}, fmt.Errorf("error while generating uuid %w", err)
+		}
+
+		data := TCPData{
+			Attempts:      called,
+			ID:            id.String(),
+			WorkspaceID:   workspaceId,
+			Timestamp:     res.TCPStart,
+			Error:         0,
+			ErrorMessage:  "",
+			Region:        h.Region,
+			MonitorID:     monitorId,
+			Timing:        string(timingAsString),
+			Latency:       latency,
+			CronTimestamp: req.CronTimestamp,
+			Trigger:       trigger,
+			URI:           req.URI,
+		}
+
+		response = checker.TCPResponse{
+			Timestamp: res.TCPStart,
+			Timing: checker.TCPResponseTiming{
+				TCPStart: res.TCPStart,
+				TCPDone:  res.TCPDone,
+			},
+			Latency: latency,
+			Region:  h.Region,
+			JobType: "tcp",
+		}
+
+		newStatus, reqStatus, changed := evaluateStatusTransition(req.Status, true, latency, req.DegradedAfter)
+		data.RequestStatus = reqStatus
+		if changed {
+			updateStatus(ctx, checker.UpdateData{
+				MonitorId:     req.MonitorID,
+				Status:        newStatus,
+				Region:        h.Region,
+				CronTimestamp: req.CronTimestamp,
+				Latency:       latency,
+			})
+		}
+
+		if err := h.TbClient.SendEvent(ctx, data, dataSourceName); err != nil {
+			log.Ctx(ctx).Error().Err(err).Msg("failed to send event to tinybird")
+			recordErr = err
+		}
+
+		return struct{}{}, nil
+	}
+
+	if _, err := backoff.Retry(ctx, op, backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxTries(uint(retry)), backoff.WithMaxElapsedTime(retryBudget)); err != nil {
+		if ctx.Err() != nil {
+			return response, ctx.Err()
+		}
+
+		id, e := uuid.NewV7()
+		if e != nil {
+			log.Ctx(ctx).Error().Err(e).Msg("failed to send event to tinybird")
+			return response, e
+		}
+		data := TCPData{
+			Attempts:      called,
+			ID:            id.String(),
+			WorkspaceID:   workspaceId,
+			CronTimestamp: req.CronTimestamp,
+			Timestamp:     time.Now().UTC().UnixMilli(),
+			ErrorMessage:  err.Error(),
+			Region:        h.Region,
+			MonitorID:     monitorId,
+			Error:         1,
+			Trigger:       trigger,
+			URI:           req.URI,
+			RequestStatus: "error",
+		}
+		if err := h.TbClient.SendEvent(ctx, data, dataSourceName); err != nil {
+			log.Ctx(ctx).Error().Err(err).Msg("failed to send event to tinybird")
+			recordErr = err
+		}
+		if req.Status != "error" {
+			updateStatus(ctx, checker.UpdateData{
+				MonitorId:     req.MonitorID,
+				Status:        "error",
+				Message:       err.Error(),
+				Region:        h.Region,
+				CronTimestamp: req.CronTimestamp,
+			})
+		}
+
+		response.Error = 1
+	}
+
+	if req.OtelConfig.Endpoint != "" && ctx.Err() == nil {
+		otelOS.RecordTCPMetrics(ctx, req, response, h.Region)
+	}
+
+	return response, recordErr
+}
+
+func (h Handler) TCPHandlerRegion(c *gin.Context) {
+	ctx := c.Request.Context()
+	dataSourceName := "check_response_tcp__v0"
+
+	region, ok := h.acceptRegion(c)
+	if !ok {
+		return
+	}
+
+	var req request.TCPCheckerRequest
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		log.Ctx(ctx).Error().Err(err).Msg("failed to decode checker request")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
+
+		return
+	}
+
+	ctx = withMonitorLogger(ctx, req.MonitorID, req.WorkspaceID)
+
+	var called int
+
+	var response checker.TCPResponse
+
+	op := func() (struct{}, error) {
+		called++
+		timestamp := time.Now().UTC().UnixMilli()
+		res, err := pingTCP(ctx, req.Timeout, req.URI)
+
+		if err != nil {
+			wrapped := fmt.Errorf("unable to check tcp %w", err)
+			if errors.Is(err, checker.ErrPrivateTarget) {
+				return struct{}{}, backoff.Permanent(wrapped)
+			}
+			return struct{}{}, wrapped
+		}
+
+		response = checker.TCPResponse{
+			Timestamp: timestamp,
+			Timing: checker.TCPResponseTiming{
+				TCPStart: res.TCPStart,
+				TCPDone:  res.TCPDone,
+			},
+			Latency: res.TCPDone - res.TCPStart,
+			Region:  h.Region,
+			JobType: "tcp",
+		}
+
+		timingAsString, err := json.Marshal(res)
+		if err != nil {
+			return struct{}{}, fmt.Errorf("error while parsing timing data %s: %w", req.URI, err)
+		}
+
+		latency := res.TCPDone - res.TCPStart
+
+		data := TCPData{
+			CronTimestamp: req.CronTimestamp,
+			Timestamp:     res.TCPStart,
+			Error:         0,
+			ErrorMessage:  "",
+			Region:        h.Region,
+			Timing:        string(timingAsString),
+			Latency:       latency,
+			RequestId:     req.RequestId,
+			Trigger:       "api",
+			URI:           req.URI,
+		}
+
+		if req.RequestId != 0 {
+			if err := h.TbClient.SendEvent(ctx, data, dataSourceName); err != nil {
+				log.Ctx(ctx).Error().Err(err).Msg("failed to send event to tinybird")
+			}
+		}
+
+		return struct{}{}, nil
+	}
+
+	_, err := backoff.Retry(ctx, op, backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxTries(3), backoff.WithMaxElapsedTime(retryBudget))
+	if err != nil {
+		response.Error = 1
+	}
+
+	if req.OtelConfig.Endpoint != "" {
+		otelOS.RecordTCPMetrics(ctx, req, response, region)
+	}
+
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{"message": "uri not reachable"})
+
+		return
+	}
+
+	c.JSON(http.StatusOK, response)
+}

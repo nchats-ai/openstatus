@@ -1,0 +1,144 @@
+---
+title: "Checkly vs openstatus"
+publishedAt: "2025-11-10"
+updatedAt: "2026-12-14"
+author: "openstatus"
+description: "The open-source Checkly alternative for API and uptime monitoring: HTTP, TCP and DNS checks from up to 27 regions, a status page included, one flat price. Checkly's plans and prices, side by side."
+category: "company"
+seo:
+  title: "Checkly alternative and pricing: Checkly vs openstatus"
+faq:
+  - question: "What does Checkly cost?"
+    answer: "Checkly sells three products with their own prices, billed annually. Monitoring (Detect) is $0 on Hobby, $24/month on Starter and $64/month on Team. Status pages (Communicate) are $0, $9/month and $30/month. AI root cause analysis (Resolve) is $0, $12/month and $39/month. Check runs beyond the plan are billed as overage. Prices from checklyhq.com/pricing, checked December 2026."
+  - question: "Is openstatus a good Checkly alternative?"
+    answer: "For API and uptime monitoring, yes. openstatus runs HTTP, TCP and DNS checks from up to 27 regions, includes a status page, and has one flat price with unlimited team members. It does not run Playwright browser checks. If your monitoring is mostly browser flows, stay with Checkly."
+  - question: "Is there an open-source alternative to Checkly?"
+    answer: "openstatus is open source under AGPL-3.0 and can be self-hosted with Docker. The Checkly platform is a hosted service."
+  - question: "Does Checkly include a status page?"
+    answer: "Yes. Checkly status pages are a separate product called Communicate: free on Hobby with 250 subscribers, $9/month on Starter with 500 and $30/month on Team with 1,000, billed annually. A custom domain needs a paid plan. On openstatus the status page is part of every plan and paid plans do not limit subscribers."
+  - question: "Can I import my Checkly checks into openstatus?"
+    answer: "Yes. The importer reads your Checkly account with an API key and account ID and creates monitors from your API and URL checks, plus your status page components, incidents and maintenance windows. Browser checks are not imported."
+---
+
+## Looking for a Checkly alternative?
+
+**TL;DR:** Checkly is the best tool for running Playwright against production. Openstatus is the open-source Checkly for everything that is not a browser test: API and uptime checks from up to 27 regions, with a status page in the same plan and no bill per check run.
+
+Checkly built its product around Playwright. You write a browser test, Checkly runs it on a schedule, and you pay by the run. For a checkout flow or a login, that is the right tool and openstatus does not replace it.
+
+Many teams use Checkly for something simpler: is the API up, is it fast, and does the response look right. For that job the pricing gets in the way. Plans come with a quota of check runs and overage after it, seats are counted (one on Hobby, three on Starter, ten on Team), and the status page is a second product with its own price.
+
+Openstatus does that simpler job as open source:
+
+- **API and uptime checks.** HTTP, TCP and DNS monitors with assertions on status, headers, body and latency, run from every region you select.
+- **A status page in the same plan.** Components follow their monitors. Subscribers, maintenance windows and status reports are included.
+- **One flat price.** $30/month for 20 monitors, with unlimited team members and no per-run overage.
+- **Open source.** AGPL-3.0, self-hostable, with private locations on Pro.
+
+## Checkly pricing, side by side
+
+|                         | openstatus Starter    | Checkly Starter                      | Checkly Team                         |
+| ----------------------- | --------------------- | ------------------------------------ | ------------------------------------ |
+| Monitoring              | $30/mo                | $24/mo, billed annually              | $64/mo, billed annually              |
+| Status page             | Included              | +$9/mo                               | +$30/mo                              |
+| Uptime monitors         | 20                    | 50                                   | 75                                   |
+| API check runs          | No run quota          | 25,000/mo, then overage              | 100,000/mo, then overage             |
+| Browser check runs      | Not available         | 3,000/mo, then overage               | 12,000/mo, then overage              |
+| Users                   | Unlimited             | 3                                    | 10                                   |
+| Locations               | 27, up to 6 per monitor | 6, up to 3 per check               | 21                                   |
+| Status page subscribers | No limit              | 500                                  | 1,000                                |
+
+Checkly figures are list prices from checklyhq.com/pricing, checked December 2026. Checkly also has a free Hobby plan with 10 uptime monitors, 10,000 API check runs, 1,000 browser check runs and one user. The openstatus free plan has one monitor and one status page.
+
+Checkly gives you more monitors for the money. Openstatus gives you a fixed bill, the whole team, and the status page without a second subscription. Openstatus Pro, at $100/month, has 50 monitors, 30-second checks and all 27 regions.
+
+## Feature Comparison
+
+| Feature                        | openstatus                         | Checkly                          |
+| ------------------------------ | ---------------------------------- | -------------------------------- |
+| HTTP, TCP and DNS checks       | Yes                                | Yes                              |
+| Browser checks (Playwright)    | No                                 | Yes                              |
+| Status page                    | Included in every plan             | Separate product (Communicate)   |
+| Monitoring as code             | YAML and CLI, Terraform            | CLI (TypeScript), Terraform, Pulumi |
+| Private locations              | From Pro                           | From Team                        |
+| Team members                   | Unlimited on paid plans            | 1, 3 or 10 by plan               |
+| Open source                    | Yes (AGPL-3.0)                     | No                               |
+| Self-hosting                   | Yes                                | No                               |
+
+## When to Choose openstatus
+
+- Your checks are **API and uptime checks**, not browser flows
+- You want the **status page** in the same product and the same price
+- You want an **open-source** monitor you can read or self-host
+- You want a bill that does not move with the number of check runs
+- Your whole team needs access
+
+## When to Choose Checkly
+
+- You need **Playwright browser checks** for login, checkout or search
+- You already write tests in TypeScript and want monitoring to reuse them
+- You want Checkly's traces and AI root cause analysis
+
+Using both is common: Checkly for the browser flows, openstatus for the API checks and the public status page.
+
+## Switching from Checkly to openstatus
+
+1. **Sign up** for a free openstatus account
+2. **Run the importer** from [**Status Pages > Components**](https://app.openstatus.dev/status-pages/_/components#import) with a Checkly API key and your account ID. It creates monitors from your API and URL checks and brings your status page components, incidents and maintenance windows
+3. **Review the monitors**: intervals are adjusted to your plan, and browser checks are left out
+4. **Configure alerts**: Slack, Discord, email, PagerDuty, Opsgenie and more
+
+The [Checkly migration guide](/guides/migrate-from-checkly) lists what is mapped and how.
+
+## Related Resources
+
+- [How to migrate from Checkly to openstatus](/guides/migrate-from-checkly)
+- [Uptime monitoring](/uptime-monitoring)
+- [Status page](/status-page)
+- [What is synthetic monitoring?](/guides/what-is-synthetic-monitoring)
+- [Status pages for API providers](/use-case/api-providers)
+- [Self-hosting openstatus](/docs/guides/self-hosting-openstatus)
+- [Pricing](/pricing)
+
+## Frequently asked questions
+
+<Details summary="What does Checkly cost?">
+
+Checkly sells three products with their own prices, billed annually. Monitoring (Detect) is $0 on Hobby, $24/month on Starter and $64/month on Team. Status pages (Communicate) are $0, $9/month and $30/month. AI root cause analysis (Resolve) is $0, $12/month and $39/month. Check runs beyond the plan are billed as overage. Prices from checklyhq.com/pricing, checked December 2026.
+
+</Details>
+
+<Details summary="Is openstatus a good Checkly alternative?">
+
+For API and uptime monitoring, yes. openstatus runs HTTP, TCP and DNS checks from up to 27 regions, includes a status page, and has one flat price with unlimited team members. It does not run Playwright browser checks. If your monitoring is mostly browser flows, stay with Checkly.
+
+</Details>
+
+<Details summary="Is there an open-source alternative to Checkly?">
+
+openstatus is open source under AGPL-3.0 and can be self-hosted with Docker. The Checkly platform is a hosted service.
+
+</Details>
+
+<Details summary="Does Checkly include a status page?">
+
+Yes. Checkly status pages are a separate product called Communicate: free on Hobby with 250 subscribers, $9/month on Starter with 500 and $30/month on Team with 1,000, billed annually. A custom domain needs a paid plan. On openstatus the status page is part of every plan and paid plans do not limit subscribers.
+
+</Details>
+
+<Details summary="Can I import my Checkly checks into openstatus?">
+
+Yes. The importer reads your Checkly account with an API key and account ID and creates monitors from your API and URL checks, plus your status page components, incidents and maintenance windows. Browser checks are not imported.
+
+</Details>
+
+---
+
+The open-source Checkly for API and uptime checks, status page included
+
+<Actions source="compare-checkly">
+  <ButtonLink href="https://app.openstatus.dev" variant="default">Get started free</ButtonLink>
+  <ButtonLink href="/guides/migrate-from-checkly" variant="ghost">Migration guide</ButtonLink>
+</Actions>
+
+---

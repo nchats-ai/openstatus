@@ -1,0 +1,281 @@
+"use client";
+
+import type { RouterOutputs } from "@openstatus/api";
+import { monitorRegions } from "@openstatus/db/src/schema/constants";
+
+import type { MetricStatus } from "@/components/content/chart/metric-strip";
+import { formatMilliseconds } from "@/lib/formatter";
+
+import { PERCENTILES, mapMetrics } from "./metrics";
+import { getMonitorHealth } from "./monitors.client";
+import type { RegionMetric } from "./region-metrics";
+
+export const STATUS = ["success", "error", "degraded"] as const;
+
+export const REGIONS =
+  monitorRegions as unknown as (typeof monitorRegions)[number][];
+export const TRIGGER = ["api", "cron"] as const;
+
+// FIXME: rename pipe return values
+
+export const metricsCards = {
+  uptime: {
+    label: "Uptime",
+    status: "success",
+  },
+  degraded: {
+    label: "Degraded",
+    status: "warning",
+  },
+  error: {
+    label: "Failing",
+    status: "destructive",
+  },
+  total: {
+    label: "Requests",
+    status: undefined,
+  },
+  lastTimestamp: {
+    label: "Last checked",
+    status: undefined,
+  },
+  p50: {
+    label: "P50",
+    status: undefined,
+  },
+  p75: {
+    label: "P75",
+    status: undefined,
+  },
+  p90: {
+    label: "P90",
+    status: undefined,
+  },
+  p95: {
+    label: "P95",
+    status: undefined,
+  },
+  p99: {
+    label: "P99",
+    status: undefined,
+  },
+} as const satisfies Record<
+  keyof ReturnType<typeof mapMetrics>[number],
+  {
+    label: string;
+    status: MetricStatus | undefined;
+  }
+>;
+
+/**
+ * Transform Tinybird `metricsRegions` response into RegionMetric[] for UI.
+ * Every requested region is returned, with `buckets: 0` when it has no data.
+ */
+export function mapRegionMetrics(
+  timeline: RouterOutputs["tinybird"]["metricsRegions"] | undefined,
+  regions: string[],
+): RegionMetric[] {
+  const map = new Map<string, RegionMetric>(
+    [...regions]
+      .sort((a, b) => a.localeCompare(b))
+      .map((region) => [
+        region,
+        { region, p50: 0, p75: 0, p90: 0, p95: 0, p99: 0, buckets: 0 },
+      ]),
+  );
+
+  for (const row of timeline?.data ?? []) {
+    const entry = map.get(row.region);
+    if (!entry) continue;
+    entry.p50 += row.p50Latency ?? 0;
+    entry.p75 += row.p75Latency ?? 0;
+    entry.p90 += row.p90Latency ?? 0;
+    entry.p95 += row.p95Latency ?? 0;
+    entry.p99 += row.p99Latency ?? 0;
+    entry.buckets++;
+  }
+
+  for (const entry of map.values()) {
+    const count = entry.buckets || 1;
+    entry.p50 = Math.round(entry.p50 / count);
+    entry.p75 = Math.round(entry.p75 / count);
+    entry.p90 = Math.round(entry.p90 / count);
+    entry.p95 = Math.round(entry.p95 / count);
+    entry.p99 = Math.round(entry.p99 / count);
+  }
+
+  return Array.from(map.values());
+}
+
+/**
+ * Shared axis end for the regions range plot, rounded up to a readable value.
+ * A P99 more than twice the median P99 is an outlier: the axis ignores it
+ * instead of squashing every other region to the left, plus 10% headroom for
+ * the overflow badge. Every P90 fits. An outlier that still lands under the
+ * rounded axis is drawn normally; the cell flags only `p99 > max`.
+ */
+export function getRegionAxisMax(metrics: RegionMetric[]) {
+  const reporting = metrics.filter((m) => m.buckets > 0);
+  if (!reporting.length) return 100;
+  const p99s = reporting.map((m) => m.p99).sort((a, b) => a - b);
+  const mid = p99s.length / 2;
+  const median =
+    p99s.length % 2 ? p99s[Math.floor(mid)] : (p99s[mid - 1] + p99s[mid]) / 2;
+  const fits = p99s.filter((p99) => p99 <= median * 2);
+  // headroom on the right keeps the overflow badge clear of the markers
+  const value =
+    Math.max(...fits, ...reporting.map((m) => m.p90)) *
+    (fits.length < p99s.length ? 1.1 : 1);
+  if (value <= 0) return 100;
+  const step = 10 ** Math.floor(Math.log10(value));
+  return Math.ceil(value / step) * step;
+}
+
+export function mapGlobalMetrics(
+  metrics: RouterOutputs["tinybird"]["globalMetrics"],
+) {
+  return metrics.data?.map((metric) => {
+    return {
+      p50: metric.p50Latency,
+      p75: metric.p75Latency,
+      p90: metric.p90Latency,
+      p95: metric.p95Latency,
+      p99: metric.p99Latency,
+      total: metric.count,
+      monitorId: metric.monitorId,
+    };
+  });
+}
+
+export type MonitorListMetric = {
+  title: string;
+  key: "degraded" | "error" | "active" | "inactive" | "p95";
+  value: number | string | undefined;
+  status: MetricStatus | undefined;
+};
+
+export const globalCards = [
+  "active",
+  "degraded",
+  "error",
+  "inactive",
+  "p95",
+] as const;
+
+export const metricsGlobalCards: Record<
+  (typeof globalCards)[number],
+  {
+    title: string;
+    key: (typeof globalCards)[number];
+  }
+> = {
+  active: {
+    title: "Normal",
+    key: "active" as const,
+  },
+  degraded: {
+    title: "Degraded",
+    key: "degraded" as const,
+  },
+  error: {
+    title: "Failing",
+    key: "error" as const,
+  },
+  inactive: {
+    title: "Inactive",
+    key: "inactive" as const,
+  },
+  p95: {
+    title: "Slowest P95",
+    key: "p95" as const,
+  },
+};
+
+/**
+ * Build the metric cards data that is shown on the monitors list page.
+ */
+export function getMonitorListMetrics(
+  monitors: RouterOutputs["monitor"]["list"] = [],
+  data: {
+    p95Latency: number;
+    monitorId: string;
+  }[] = [],
+): readonly MonitorListMetric[] {
+  const statusMap: Record<
+    (typeof globalCards)[number],
+    MetricStatus | undefined
+  > = {
+    active: "success",
+    degraded: "warning",
+    error: "destructive",
+    inactive: undefined,
+    p95: undefined,
+  };
+
+  return globalCards.map((key) => {
+    let value: number | string | undefined;
+    switch (key) {
+      case "active":
+      case "degraded":
+      case "error":
+      case "inactive":
+        // a monitor in maintenance holds its last status; it counts in none
+        value = monitors.filter((m) => getMonitorHealth(m) === key).length;
+        break;
+      case "p95":
+        const p95 = [...data].sort((a, b) => b.p95Latency - a.p95Latency)[0]
+          ?.p95Latency;
+        value = p95 != null ? formatMilliseconds(p95) : "—";
+        break;
+    }
+
+    return {
+      title: metricsGlobalCards[key].title,
+      key,
+      // a count of nothing is not a zero
+      value: monitors.length === 0 ? "—" : value,
+      status: statusMap[key],
+    } as const;
+  }) as readonly MonitorListMetric[];
+}
+
+export function mapTimingPhases(
+  timingPhases: RouterOutputs["tinybird"]["metricsTimingPhases"],
+  percentile: (typeof PERCENTILES)[number],
+) {
+  return [...(timingPhases.data ?? [])]
+    .sort(
+      (a, b) =>
+        new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
+    )
+    .map((metric) => {
+      return {
+        timestamp: metric.timestamp,
+        dns: metric[`${percentile}Dns`],
+        ttfb: metric[`${percentile}Ttfb`],
+        transfer: metric[`${percentile}Transfer`],
+        connect: metric[`${percentile}Connect`],
+        tls: metric[`${percentile}Tls`],
+      };
+    });
+}
+
+export {
+  PERIODS,
+  PAID_PERIODS,
+  FREE_MAX_PERIOD,
+  isPaidPeriod,
+  PERCENTILES,
+  mapMetrics,
+  hasMetricsData,
+  mapUptime,
+  mapLatency,
+  periodToInterval,
+  periodToFromDate,
+  INTERVALS,
+  periodToMinInterval,
+  periodToMaxInterval,
+  clampInterval,
+  type Period,
+  type PaidPeriod,
+} from "./metrics";

@@ -1,0 +1,75 @@
+---
+title: "Security"
+publishedAt: "2026-12-08"
+author: "openstatus"
+description: "How openstatus protects your data, where it lives, and how to reach us if you find something."
+category: "company"
+---
+
+Security at openstatus rests on three things: open-source code, the ability to self-host, and a public list of every system we touch. This page describes how we protect data in the hosted product and how to reach us if you find something. It describes our current practices, which may change, and is for information only: our commitments are in the [Terms](/terms) and the [Data Processing Agreement](/dpa).
+
+## Open by default
+
+<Grid cols={3}>
+
+<div>
+
+**Auditable code**
+
+The openstatus code is on [GitHub](https://github.com/openstatushq/openstatus). You can read it, fork it, or open a pull request.
+
+</div>
+
+<div>
+
+**Self-hostable**
+
+Don't want your data on our infrastructure? Run openstatus on your own — the [self-hosting guide](https://www.openstatus.dev/docs/guides/self-hosting-openstatus) walks through it.
+
+</div>
+
+<div>
+
+**Public sub-processors**
+
+The full list of services we use to run openstatus.dev is public at [/subprocessors](/subprocessors) — no NDA, no trust center login.
+
+</div>
+
+</Grid>
+
+## Data protection
+
+Traffic to openstatus.dev and the API is served over HTTPS. Data is encrypted at rest by our infrastructure providers — primary databases on [Turso](https://turso.tech), analytics on [Tinybird](https://tinybird.co), application hosting on [Vercel](https://vercel.com) and [Fly](https://fly.io). The full list, with regions and purpose, is on the [sub-processors page](/subprocessors).
+
+Application secrets — third-party tokens, webhook URLs, integration credentials — are stored with our hosting providers, not in the repository. Integration credentials you submit (Slack bot tokens, OpsGenie keys, etc.) are stored in our primary database, which the provider encrypts at rest.
+
+## Authentication and access
+
+You sign in with GitHub or Google OAuth, an email magic link, or your company's SSO provider. Account sign-in does not use a password.
+
+API access uses keys that can be scoped, for example to read-only access.
+
+Data is separated by workspace at the service layer.
+
+Changes to workspace resources are recorded in an audit log, which you can browse in the dashboard on plans that include it.
+
+## Where your data lives
+
+Much of our infrastructure is hosted in the EU: the primary database on Turso (EU), queues on [GCP](https://cloud.google.com) (EU), analytics on Tinybird (EU), email on [Resend](https://resend.com) (EU), product analytics on [Openpanel](https://openpanel.dev) (EU). Application hosting runs globally on Vercel and Fly, and uptime checks run from the regions you select on Fly, Koyeb and Railway.
+
+The complete list, with purpose and region for each provider, lives at [/subprocessors](/subprocessors).
+
+## Operational practices
+
+Changes to openstatus go through pull requests on GitHub, where automated code review and CI (lint, type-check, and tests) run.
+
+We publish a [public changelog](/changelog), so you can see what shipped and when.
+
+Larger architectural decisions are written up as ADRs in the repo's [`/docs/adr`](https://github.com/openstatusHQ/openstatus/tree/main/docs/adr) folder, so the reasoning behind each one is on record.
+
+## Reporting a vulnerability
+
+If you find a security issue, email [ping@openstatus.dev](mailto:ping@openstatus.dev). We review every report and get back to you. The full disclosure policy is in [SECURITY.md](https://github.com/openstatushq/openstatus/blob/main/SECURITY.md), and our RFC 9116 contact is at [/.well-known/security.txt](/.well-known/security.txt).
+
+For privacy questions, see our [privacy policy](/privacy) or email the same address.

@@ -1,0 +1,157 @@
+effective: |
+  builders:
+    builder:
+      fromImage:
+        path: golang
+        digest: sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f
+      label:
+        org.opencontainers.image.stage: builder
+        org.opencontainers.image.base.name: docker.io/golang:1.27.5-bookworm
+        org.opencontainers.image.base.digest: sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f
+      workdir: /go/src/app
+      env:
+        CGO_ENABLED: '1'
+        TZ: UTC
+      copy:
+      - paths:
+        - .
+        target: .
+      run:
+      - go mod download
+      - go build -trimpath -ldflags "-s -w" -o private-location ./cmd/server
+  fromImage:
+    path: debian
+    digest: sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+  label:
+    io.dofigen.version: 2.9.0
+    org.opencontainers.image.source: https://github.com/openstatusHQ/openstatus
+    org.opencontainers.image.authors: OpenStatus Team
+    org.opencontainers.image.title: OpenStatus Private Location
+    org.opencontainers.image.base.digest: sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+    org.opencontainers.image.vendor: OpenStatus
+    org.opencontainers.image.description: Private location orchestrator for OpenStatus
+    org.opencontainers.image.base.name: docker.io/debian:bookworm-slim
+  user:
+    user: '1000'
+    group: '1000'
+  workdir: /opt/bin
+  env:
+    TZ: UTC
+    USER: '1000'
+    GIN_MODE: release
+  copy:
+  - fromBuilder: builder
+    paths:
+    - /etc/ssl/certs/ca-certificates.crt
+    target: /etc/ssl/certs/
+  - fromBuilder: builder
+    paths:
+    - /usr/share/zoneinfo
+    target: /usr/share/zoneinfo
+  - fromBuilder: builder
+    paths:
+    - /go/src/app/private-location
+    target: /opt/bin/private-location
+  root:
+    run:
+    - apt-get update
+    - apt-get install -y --no-install-recommends wget
+    - rm -rf /var/lib/apt/lists/*
+  cmd:
+  - /opt/bin/private-location
+  expose:
+  - port: 8080
+  healthcheck:
+    cmd: wget -q -O /dev/null http://localhost:8080/health || exit 1
+    interval: 15s
+    timeout: 10s
+    start: 30s
+    retries: 3
+images:
+  docker.io:
+    library:
+      golang:
+        1.27.5-bookworm:
+          digest: sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f
+      debian:
+        bookworm-slim:
+          digest: sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+resources:
+  dofigen.yml:
+    hash: 2b2ae5484702b8597cf51c850c141c812913b363bd8e0a96bac6e761673396a4
+    content: |
+      builders:
+        # Stage 1: Build Go binary
+        builder:
+          # go-libsql links a prebuilt glibc static library through cgo, so build
+          # natively on Debian for each target platform (no cross-compilation).
+          fromImage: golang:1.27.5-bookworm
+          label:
+            org.opencontainers.image.stage: builder
+          workdir: /go/src/app
+          env:
+            TZ: UTC
+            CGO_ENABLED: "1"
+          copy:
+            # Copy source code
+            - . .
+          run:
+            - go mod download
+            # Build optimized binary
+            # -trimpath: Remove file system paths from binary
+            # -ldflags "-s -w": Strip debug info and symbol table
+            - go build -trimpath -ldflags "-s -w" -o private-location ./cmd/server
+
+      # Runtime stage (glibc, required by go-libsql)
+      fromImage: debian:bookworm-slim
+
+      # Metadata labels
+      label:
+        org.opencontainers.image.title: OpenStatus Private Location
+        org.opencontainers.image.description: Private location orchestrator for OpenStatus
+        org.opencontainers.image.source: https://github.com/openstatusHQ/openstatus
+        org.opencontainers.image.vendor: OpenStatus
+        org.opencontainers.image.authors: OpenStatus Team
+      workdir: /opt/bin
+
+      # Copy artifacts from builder
+      copy:
+        - fromBuilder: builder
+          source: /etc/ssl/certs/ca-certificates.crt
+          target: /etc/ssl/certs/
+        - fromBuilder: builder
+          source: /usr/share/zoneinfo
+          target: /usr/share/zoneinfo
+        - fromBuilder: builder
+          source: /go/src/app/private-location
+          target: /opt/bin/private-location
+
+      # wget is used by the healthcheck
+      root:
+        run:
+          - apt-get update
+          - apt-get install -y --no-install-recommends wget
+          - rm -rf /var/lib/apt/lists/*
+
+      env:
+        TZ: UTC
+        USER: "1000"
+        GIN_MODE: release
+
+      # Security: run as non-root user
+      user: "1000:1000"
+
+      # Expose port
+      expose: "8080"
+
+      # Health check
+      healthcheck:
+        interval: 15s
+        timeout: 10s
+        start: 30s
+        retries: 3
+        cmd: wget -q -O /dev/null http://localhost:8080/health || exit 1
+
+      # Start application
+      cmd:
+        - /opt/bin/private-location

@@ -1,0 +1,117 @@
+"use client";
+
+import type { RouterOutputs } from "@openstatus/api";
+import { Text } from "@openstatus/ui/components/custom/text";
+import { useState } from "react";
+
+import { StatusDot } from "@/components/common/status/dot";
+import {
+  EventRow,
+  EventRowActions,
+  EventRowActor,
+  EventRowButton,
+  EventRowContent,
+  EventRowDate,
+  EventRowDuration,
+  EventRowMenu,
+  EventRowMeta,
+  EventRowStatus,
+  EventRowTitle,
+} from "@/components/content/detail/event-list";
+import { MaintenanceRowActions } from "@/components/data-table/maintenances/data-table-row-actions";
+import { maintenanceStatusConfig } from "@/data/overview-events.client";
+import {
+  formatClockOrDay,
+  formatDurationShort,
+  formatWindow,
+} from "@/lib/formatter";
+
+import { MaintenanceEditSheet } from "./maintenance-edit-sheet";
+import { useMaintenanceStatus } from "./use-maintenance-status";
+
+type Maintenance = RouterOutputs["maintenance"]["list"][number];
+
+/** `kind` labels the row by type for a mixed list, with the maintenance blue of the activity lanes. */
+export function MaintenanceRow({
+  maintenance,
+  kind = false,
+}: {
+  maintenance: Maintenance;
+  kind?: boolean;
+}) {
+  const status = useMaintenanceStatus(maintenance);
+  const [editOpen, setEditOpen] = useState(false);
+  const now = new Date();
+  const { from, to } = maintenance;
+  const meta =
+    status === "scheduled"
+      ? [
+          formatWindow(from, to),
+          `in ${formatDurationShort(from.getTime() - now.getTime())}`,
+        ]
+      : status === "in-progress"
+        ? [
+            // the status column says so unless it carries the type
+            kind ? "in progress" : null,
+            `until ${formatClockOrDay(to, now)}`,
+          ]
+        : [formatWindow(from, to)];
+
+  return (
+    <EventRow>
+      <EventRowDate date={from} />
+      <EventRowStatus>
+        <StatusDot
+          variant={kind ? "info" : maintenanceStatusConfig[status].variant}
+        />
+        <Text>
+          {kind ? "Maintenance" : maintenanceStatusConfig[status].label}
+        </Text>
+      </EventRowStatus>
+      <EventRowContent>
+        <EventRowTitle
+          href={
+            maintenance.pageId
+              ? `/status-pages/${maintenance.pageId}/maintenances/${maintenance.id}`
+              : undefined
+          }
+        >
+          {maintenance.title}
+        </EventRowTitle>
+        <EventRowMeta>
+          {meta
+            .filter((item) => item !== null)
+            .map((item) => (
+              <Text key={item}>{item}</Text>
+            ))}
+        </EventRowMeta>
+      </EventRowContent>
+      <EventRowActions>
+        {status === "completed" ? null : (
+          <EventRowButton variant="outline" onClick={() => setEditOpen(true)}>
+            Edit
+          </EventRowButton>
+        )}
+      </EventRowActions>
+      <EventRowActor
+        actor={maintenance.createdByUser}
+        label="Created by"
+        optional
+      />
+      <EventRowDuration>
+        {formatDurationShort(to.getTime() - from.getTime())}
+      </EventRowDuration>
+      <EventRowMenu>
+        <MaintenanceRowActions
+          maintenance={maintenance}
+          onEdit={() => setEditOpen(true)}
+        />
+      </EventRowMenu>
+      <MaintenanceEditSheet
+        maintenance={maintenance}
+        open={editOpen}
+        onOpenChange={setEditOpen}
+      />
+    </EventRow>
+  );
+}
