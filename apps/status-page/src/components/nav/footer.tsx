@@ -2,7 +2,9 @@
 
 import { StatusPagePoweredBy } from "@openstatus/ui/components/blocks/status-page-footer";
 import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { useQuery } from "@tanstack/react-query";
+import { useExtracted } from "next-intl";
 import { useParams } from "next/navigation";
 
 import { Link } from "@/components/common/link";
@@ -18,6 +20,9 @@ import { ThemeSwitcher } from "@/components/themes/theme-switcher";
 import { useEmbed } from "@/hooks/use-embed";
 import { useTRPC } from "@/lib/trpc/client";
 
+/** AGPL-3.0 §13: visitors are offered the source of the version they use. */
+const SOURCE_URL = "https://github.com/nchats-ai/openstatus";
+
 export function Footer(
   props: Omit<React.ComponentProps<"footer">, "className" | "style">,
 ) {
@@ -27,6 +32,7 @@ export function Footer(
     ...trpc.statusPage.get.queryOptions({ slug: domain }),
   });
   const embed = useEmbed();
+  const t = useExtracted();
   // the zone the page's days and timestamps render in, not the viewer's
   const { timezone } = useStatusPage();
 
@@ -51,6 +57,11 @@ export function Footer(
               </Link>
             </StatusPagePoweredBy>
           ) : null}
+          <Text as="p" size="xs" tone="muted" font="mono" tight>
+            <Link href={SOURCE_URL} target="_blank" rel="noreferrer">
+              {t("Source code")}
+            </Link>
+          </Text>
         </Stack>
         <PageFooterActions>
           <PageFooterTimezone
