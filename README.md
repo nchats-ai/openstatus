@@ -1,3 +1,66 @@
+## About this fork
+
+This is [openstatus](https://github.com/openstatusHQ/openstatus) at commit
+[`c5dbcde87319`](https://github.com/openstatusHQ/openstatus/commit/c5dbcde87319c2bc6e6669233aa1b7c76043a726),
+under the same AGPL-3.0 license. Modified by nchats in December 2026, with these
+changes:
+
+- The status page is available in Brazilian Portuguese (`pt`).
+- Subscriber e-mails (confirm subscription, incident update and maintenance) are
+  written in Brazilian Portuguese when the page's default language is `pt`.
+- E-mails carry only the sender, names, addresses and links you configure
+  (below).
+- The status page footer links to this repository.
+- The upstream GitHub workflows are replaced by one that builds four images.
+
+### E-mail settings
+
+All are required, by all four images, and none has a default. They are read at
+run time:
+
+- `server` and `workflows` do not start while one is missing or invalid, and name
+  it.
+- `status-page` and `dashboard` build and start without them; an e-mail that
+  needs a missing one is not sent, and its name is logged. With
+  `SELF_HOST=true` the dashboard also prints the link of a sign-in e-mail it
+  could not send: keep its log private.
+
+The upstream compose files and Helm chart do not set them: add them there before
+using those.
+
+| Variable | Format | Used for |
+| --- | --- | --- |
+| `EMAIL_SUBSCRIBERS_ADDRESS` | `address@example.com` | `From` of status page e-mails to visitors; the page title is the sender name |
+| `EMAIL_ALERTS_FROM` | `Name <address@example.com>` or an address | `From` of monitor, private location, webhook and incident alerts |
+| `EMAIL_ACCOUNT_FROM` | same | `From` of dashboard sign-in links, invitations and account notices |
+| `EMAIL_PERSONAL_FROM` | same | `From` of e-mails written as from a person (welcome, follow-ups, plan and pause notices) |
+| `EMAIL_REPLY_TO` | same | `Reply-To` |
+| `EMAIL_SUPPORT_ADDRESS` | `address@example.com` | Support link in the footer |
+| `EMAIL_FOOTER_NAME` | one line of text | Your name in the footer, the header and the signature |
+| `EMAIL_FOOTER_ADDRESS` | one line of text | Postal address in the footer |
+| `EMAIL_SITE_URL` | `https://www.example.com` | Link behind the header of account, alert and billing e-mails |
+| `EMAIL_STATUS_PAGE_DOMAIN` | `example.com` | Links to a status page without a custom domain: `https://<slug>.example.com` |
+| `DASHBOARD_URL` | `https://app.example.com` | Links into the dashboard (upstream's variable) |
+
+Subjects and texts still call the software openstatus.
+
+### Building the images
+
+The workflow in `.github/workflows/images.yml` runs on every push to `main` and
+on demand, and publishes `ghcr.io/nchats-ai/openstatus-<name>:<commit sha>` for
+`status-page`, `server`, `workflows` and `dashboard`. To build one locally:
+
+```sh
+docker build -f apps/status-page/Dockerfile -t openstatus-status-page .
+```
+
+### Reporting problems
+
+Report a security problem in our changes through this repository's private
+vulnerability reporting ("Report a vulnerability" under the Security tab). Issues
+are closed here: bugs in upstream code go to
+[openstatus](https://github.com/openstatusHQ/openstatus).
+
 <p align="center" style="margin-top: 120px">
 
   <h3 align="center">openstatus</h3>
