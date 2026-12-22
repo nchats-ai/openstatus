@@ -7,7 +7,10 @@ import type {
   StatusReportImpact,
   StatusType,
 } from "@openstatus/ui/components/blocks/status.types";
-import { statusColors } from "@openstatus/ui/components/blocks/status.utils";
+import {
+  NO_DURATION,
+  statusColors,
+} from "@openstatus/ui/components/blocks/status.utils";
 import {
   HoverCard,
   HoverCardContent,
@@ -871,6 +874,6 @@ const formatDuration = ({
   if (!to) return labels.ongoing;
   const duration = formatDistanceStrict(from, to);
   if (isAggregated) return labels.durationAcross(duration);
-  if (duration === "0 seconds") return null;
+  if (NO_DURATION.has(duration)) return null;
   return duration;
 };

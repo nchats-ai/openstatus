@@ -10,6 +10,7 @@ import {
 } from "@openstatus/ui/components/ui/chart";
 import { Skeleton } from "@openstatus/ui/components/ui/skeleton";
 import { cn } from "@openstatus/ui/lib/utils";
+import { useLocale } from "next-intl";
 import { useState } from "react";
 import {
   CartesianGrid,
@@ -32,9 +33,9 @@ function avg(values: (number | null | string)[]) {
   return Math.round(n.reduce((acc, curr) => acc + curr, 0) / n.length);
 }
 
-function formatAnnotation(values: (number | null | string)[]) {
+function formatAnnotation(values: (number | null | string)[], locale: string) {
   if (values.length === 0) return "N/A";
-  return formatMilliseconds(avg(values));
+  return formatMilliseconds(avg(values), locale);
 }
 
 function getChartConfig(
@@ -101,6 +102,7 @@ export function ChartLineRegions({
   }[];
   defaultRegions?: MonitorRegion[];
 }) {
+  const locale = useLocale();
   const chartConfig =
     data.length > 0
       ? getChartConfig(data)
@@ -111,7 +113,10 @@ export function ChartLineRegions({
 
   const annotation = Object.keys(chartConfig).reduce(
     (acc, region) => {
-      acc[region] = formatAnnotation(data.map((item) => item[region]));
+      acc[region] = formatAnnotation(
+        data.map((item) => item[region]),
+        locale,
+      );
       return acc;
     },
     {} as Record<string, string>,

@@ -7,8 +7,11 @@ import {
   formatDateTime,
   formatMilliseconds,
   formatMillisecondsRange,
+  formatNumber,
+  formatPercentage,
   formatTime,
   formatTimestamp,
+  localizeUptime,
 } from "./formatter";
 
 // Timestamps render in UTC unless a zone is given, never in the viewer's
@@ -227,5 +230,36 @@ describe("formatDateRangeParts", () => {
       from: "January 15 at 10:00 AM",
       to: "January 17 at 12:00 PM",
     });
+  });
+});
+
+describe("formatter in Portuguese", () => {
+  const date = new Date("2024-01-15T14:30:05Z");
+
+  test("writes dates the pt-BR way", () => {
+    expect(formatDate(date, { locale: "pt" })).toBe("15 de janeiro de 2024");
+    expect(formatTimestamp(date, "UTC", true, "pt")).toBe(
+      "15 de jan. de 2024 14:30:05",
+    );
+  });
+
+  test("translates the words of an open-ended range", () => {
+    expect(formatDateRange(undefined, date, "pt")).toMatch(/^Até /);
+    expect(formatDateRange(date, undefined, "pt")).toMatch(/^Desde /);
+    expect(formatDateRange(undefined, undefined, "pt")).toBe("Todo o período");
+  });
+
+  test("uses a decimal comma", () => {
+    expect(formatPercentage(0.99987, 2, "pt")).toBe("99,99%");
+    expect(formatNumber(1234.5, undefined, "pt")).toBe("1.234,5");
+    expect(localizeUptime("99.98%", "pt")).toBe("99,98%");
+  });
+
+  test("leaves the other languages in en-US", () => {
+    expect(formatNumber(1234.5, undefined, "fr")).toBe("1,234.5");
+    expect(localizeUptime("99.98%", "de")).toBe("99.98%");
+    expect(formatTimestamp(date, "UTC", false, "fr")).toBe(
+      "Jan 15, 2024 14:30",
+    );
   });
 });

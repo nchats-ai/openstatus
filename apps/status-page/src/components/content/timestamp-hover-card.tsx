@@ -13,7 +13,7 @@ import {
   HoverCardPortal,
 } from "@radix-ui/react-hover-card";
 import { formatDistanceToNowStrict } from "date-fns";
-import { useExtracted } from "next-intl";
+import { useExtracted, useLocale } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { useStatusPage } from "@/components/status-page/floating-button";
@@ -36,6 +36,7 @@ export function TimestampHoverCard({
   sideOffset?: HoverCardContentProps["sideOffset"];
 }) {
   const t = useExtracted();
+  const locale = useLocale();
   const [open, setOpen] = useState(false);
   const isTouch = useMediaQuery("(hover: none)");
   const [_, setRerender] = useState(0);
@@ -80,7 +81,7 @@ export function TimestampHoverCard({
             {timezones.map((timezone) => (
               <Row
                 key={timezone}
-                value={formatTimestamp(date, timezone, true)}
+                value={formatTimestamp(date, timezone, true, locale)}
                 label={timezone}
               />
             ))}

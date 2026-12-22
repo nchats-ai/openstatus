@@ -1,39 +1,65 @@
 import { TZDate } from "@date-fns/tz";
 
-export function formatMilliseconds(ms: number) {
+/**
+ * Numbers and compact stamps are written the en-US way for every page language
+ * except Portuguese, which gets pt-BR.
+ */
+export function numberLocale(locale?: string) {
+  return locale === "pt" ? "pt-BR" : "en-US";
+}
+
+/** The locale of stamps otherwise written in the viewer's browser locale. */
+export function viewerLocale(locale?: string) {
+  return locale === "pt" ? "pt-BR" : "default";
+}
+
+/** Localizes a ready-made percentage such as `99.98%` from the API. */
+export function localizeUptime(uptime: string, locale?: string) {
+  return locale === "pt" ? uptime.replace(".", ",") : uptime;
+}
+
+export function formatMilliseconds(ms: number, locale?: string) {
   if (ms > 1000) {
-    return `${Intl.NumberFormat("en-US", {
+    return `${Intl.NumberFormat(numberLocale(locale), {
       style: "unit",
       unit: "second",
       maximumFractionDigits: 2,
     }).format(ms / 1000)}`;
   }
 
-  return `${Intl.NumberFormat("en-US", {
+  return `${Intl.NumberFormat(numberLocale(locale), {
     style: "unit",
     unit: "millisecond",
     maximumFractionDigits: 0,
   }).format(ms)}`;
 }
 
-export function formatMillisecondsRange(min: number, max: number) {
+export function formatMillisecondsRange(
+  min: number,
+  max: number,
+  locale?: string,
+) {
   // Both above 1000ms: share the seconds unit, so only `max` carries it.
   if (min > 1000 && max > 1000) {
-    return `${formatNumber(min / 1000, { maximumFractionDigits: 2 })} - ${formatMilliseconds(max)}`;
+    return `${formatNumber(min / 1000, { maximumFractionDigits: 2 }, locale)} - ${formatMilliseconds(max, locale)}`;
   }
 
   // Both below 1000ms: share the milliseconds unit, so only `max` carries it.
   if (min < 1000 && max < 1000) {
-    return `${formatNumber(min)} - ${formatMilliseconds(max)}`;
+    return `${formatNumber(min, undefined, locale)} - ${formatMilliseconds(max, locale)}`;
   }
 
   // Mixed: format each endpoint with its own unit.
-  return `${formatMilliseconds(min)} - ${formatMilliseconds(max)}`;
+  return `${formatMilliseconds(min, locale)} - ${formatMilliseconds(max, locale)}`;
 }
 
-export function formatPercentage(value: number, fractionDigits = 3) {
+export function formatPercentage(
+  value: number,
+  fractionDigits = 3,
+  locale?: string,
+) {
   if (Number.isNaN(value)) return "100%";
-  return `${Intl.NumberFormat("en-US", {
+  return `${Intl.NumberFormat(numberLocale(locale), {
     style: "percent",
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
@@ -43,8 +69,9 @@ export function formatPercentage(value: number, fractionDigits = 3) {
 export function formatNumber(
   value: number,
   options?: Intl.NumberFormatOptions,
+  locale?: string,
 ) {
-  return `${Intl.NumberFormat("en-US", options).format(value)}`;
+  return `${Intl.NumberFormat(numberLocale(locale), options).format(value)}`;
 }
 
 // TODO: think of supporting custom formats
@@ -109,13 +136,17 @@ export function formatTime(date: Date, locale?: string, timeZone = "UTC") {
   });
 }
 
-/** Compact banner stamp, `Oct 03, 2026 14:41` (`:05` with seconds), in `timeZone`. */
+/**
+ * Compact banner stamp, `Oct 03, 2026 14:41` (`:05` with seconds), in
+ * `timeZone`; `03 de out. de 2026 14:41` for a Portuguese page.
+ */
 export function formatTimestamp(
   date: Date,
   timeZone = "UTC",
   withSeconds = false,
+  locale?: string,
 ) {
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const parts = new Intl.DateTimeFormat(numberLocale(locale), {
     timeZone,
     hourCycle: "h23",
     month: "short",
@@ -127,7 +158,11 @@ export function formatTimestamp(
   }).formatToParts(date);
   const part = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((p) => p.type === type)?.value ?? "";
-  const stamp = `${part("month")} ${part("day")}, ${part("year")} ${part("hour")}:${part("minute")}`;
+  const day =
+    locale === "pt"
+      ? `${part("day")} de ${part("month")} de ${part("year")}`
+      : `${part("month")} ${part("day")}, ${part("year")}`;
+  const stamp = `${day} ${part("hour")}:${part("minute")}`;
   return withSeconds ? `${stamp}:${part("second")}` : stamp;
 }
 
@@ -188,15 +223,20 @@ export function formatDateRange(
     return `${formatDateTime(from, locale, timeZone)} - ${formatDateTime(to, locale, timeZone)}`;
   }
 
+  const words =
+    locale === "pt"
+      ? { until: "Até", since: "Desde", always: "Todo o período" }
+      : { until: "Until", since: "Since", always: "All time" };
+
   if (to) {
-    return `Until ${formatDateTime(to, locale, timeZone)}`;
+    return `${words.until} ${formatDateTime(to, locale, timeZone)}`;
   }
 
   if (from) {
-    return `Since ${formatDateTime(from, locale, timeZone)}`;
+    return `${words.since} ${formatDateTime(from, locale, timeZone)}`;
   }
 
-  return "All time";
+  return words.always;
 }
 
 export function formatDateForInput(date: Date): string {

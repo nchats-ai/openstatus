@@ -36,4 +36,16 @@ describe("message catalogs", () => {
       expect(ids, locale).toEqual(source);
     }
   });
+
+  test("Portuguese keeps every placeholder of the source", async () => {
+    const source = await readCatalog(defaultLocale);
+    const portuguese = await readCatalog("pt");
+    const placeholders = (message: string) =>
+      (message.match(/\{\w+\}/g) ?? []).sort();
+    for (const [id, message] of Object.entries(source)) {
+      expect(placeholders(portuguese[id] ?? ""), id).toEqual(
+        placeholders(message),
+      );
+    }
+  });
 });

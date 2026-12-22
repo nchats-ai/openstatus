@@ -7,6 +7,7 @@ import type {
   StatusReportUpdate,
 } from "@openstatus/ui/components/blocks/status.types";
 import {
+  NO_DURATION,
   getMaintenanceStatus,
   worstStatusReportImpact,
 } from "@openstatus/ui/components/blocks/status.utils";
@@ -506,7 +507,7 @@ export function StatusEventTimelineReport({
       ? formatDistanceStrict(firstUpdate.date, latest.date)
       : undefined;
   const resolvedDuration =
-    distance && distance !== "0 seconds" ? `(${distance})` : undefined;
+    distance && !NO_DURATION.has(distance) ? `(${distance})` : undefined;
 
   return (
     <div

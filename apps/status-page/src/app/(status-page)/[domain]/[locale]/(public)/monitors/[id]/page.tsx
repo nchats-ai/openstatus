@@ -8,7 +8,7 @@ import {
   StatusTitle,
 } from "@openstatus/ui/components/blocks/status-layout";
 import { useQuery } from "@tanstack/react-query";
-import { useExtracted } from "next-intl";
+import { useExtracted, useLocale } from "next-intl";
 import { useParams } from "next/navigation";
 import { useQueryStates } from "nuqs";
 import { useMemo } from "react";
@@ -51,6 +51,7 @@ import {
   formatMillisecondsRange,
   formatNumber,
   formatPercentage,
+  viewerLocale,
 } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -58,6 +59,7 @@ import { searchParamsParsers } from "./search-params";
 
 export default function Page() {
   const t = useExtracted();
+  const locale = useLocale();
   const [{ tab }, setSearchParams] = useQueryStates(searchParamsParsers);
   const trpc = useTRPC();
   const { timezone } = useStatusPage();
@@ -83,16 +85,19 @@ export default function Page() {
       .sort((a, b) => a.timestamp - b.timestamp)
       .map((item) => ({
         ...item,
-        timestamp: new Date(item.timestamp).toLocaleString("default", {
-          day: "numeric",
-          month: "short",
-          hour: "numeric",
-          minute: "numeric",
-          timeZoneName: "short",
-          timeZone: timezone,
-        }),
+        timestamp: new Date(item.timestamp).toLocaleString(
+          viewerLocale(locale),
+          {
+            day: "numeric",
+            month: "short",
+            hour: "numeric",
+            minute: "numeric",
+            timeZoneName: "short",
+            timeZone: timezone,
+          },
+        ),
       }));
-  }, [monitor?.data.latency?.data, timezone]);
+  }, [monitor?.data.latency?.data, timezone, locale]);
 
   const regionLatencyData = useMemo(() => {
     if (!monitor?.data.regions?.data) return [];
@@ -101,14 +106,17 @@ export default function Page() {
       .sort((a, b) => a.timestamp - b.timestamp)
       .reduce(
         (acc, item) => {
-          const timestamp = new Date(item.timestamp).toLocaleString("default", {
-            day: "numeric",
-            month: "short",
-            hour: "numeric",
-            minute: "numeric",
-            timeZoneName: "short",
-            timeZone: timezone,
-          });
+          const timestamp = new Date(item.timestamp).toLocaleString(
+            viewerLocale(locale),
+            {
+              day: "numeric",
+              month: "short",
+              hour: "numeric",
+              minute: "numeric",
+              timeZoneName: "short",
+              timeZone: timezone,
+            },
+          );
 
           if (!acc[timestamp]) {
             acc[timestamp] = { timestamp };
@@ -123,14 +131,14 @@ export default function Page() {
       );
 
     return Object.values(grouped);
-  }, [monitor?.data.regions?.data, timezone]);
+  }, [monitor?.data.regions?.data, timezone, locale]);
 
   const uptimeData = useMemo(() => {
     if (!monitor?.data.uptime?.data) return [];
     return monitor.data.uptime.data
       .sort((a, b) => a.interval.getTime() - b.interval.getTime())
       .map((item) => ({
-        timestamp: item.interval.toLocaleString("default", {
+        timestamp: item.interval.toLocaleString(viewerLocale(locale), {
           day: "numeric",
           month: "short",
           hour: "numeric",
@@ -140,7 +148,7 @@ export default function Page() {
         }),
         ...item,
       }));
-  }, [monitor?.data.uptime?.data, timezone]);
+  }, [monitor?.data.uptime?.data, timezone, locale]);
 
   const { totalChecks, uptimePercentage, slowestRegion, p75Range } =
     useMemo(() => {
@@ -196,20 +204,23 @@ export default function Page() {
         .sort((a, b) => b.avgLatency - a.avgLatency)[0];
 
       return {
-        totalChecks: formatNumber(uptimeStats.total, {
-          notation: "compact",
-          compactDisplay: "short",
-        }).replace("K", "k"),
+        totalChecks: formatNumber(
+          uptimeStats.total,
+          { notation: "compact", compactDisplay: "short" },
+          locale,
+        ).replace("K", "k"),
         uptimePercentage:
-          uptimeStats.total > 0 ? formatPercentage(uptimePercentage) : "N/A",
+          uptimeStats.total > 0
+            ? formatPercentage(uptimePercentage, undefined, locale)
+            : "N/A",
         slowestRegion: slowestRegion?.region || "N/A",
         p75Range:
           p75Range.min !== Number.POSITIVE_INFINITY ||
           p75Range.max !== Number.NEGATIVE_INFINITY
-            ? formatMillisecondsRange(p75Range.min, p75Range.max)
+            ? formatMillisecondsRange(p75Range.min, p75Range.max, locale)
             : "N/A",
       };
-    }, [uptimeData, regionLatencyData, globalLatencyData]);
+    }, [uptimeData, regionLatencyData, globalLatencyData, locale]);
 
   if (!isLoading && !monitor) {
     return (

@@ -194,7 +194,15 @@ function SimpleTimestamp({
           {children || labels.formatTimestamp(date)}
         </TooltipTrigger>
         <TooltipContent data-slot="status-timestamp-content">
-          <p className="font-mono">{format(date, "LLL dd, y HH:mm (z)")}</p>
+          <p className="font-mono">
+            {labels.formatZonedTimestamp
+              ? // the viewer's zone, named as the default stamp names it
+                `${labels.formatZonedTimestamp(
+                  date,
+                  Intl.DateTimeFormat().resolvedOptions().timeZone,
+                )} (${format(date, "z")})`
+              : format(date, "LLL dd, y HH:mm (z)")}
+          </p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
@@ -253,7 +261,11 @@ function RichTimestamp({
   const isTouch = useMediaQuery("(hover: none)");
   const [_, setRerender] = useState(0);
 
-  const { timeZone: pageTimeZone } = useStatusBlocksLabels();
+  const {
+    timeZone: pageTimeZone,
+    relativeTime = "Relative",
+    formatZonedTimestamp = formatInTimeZone,
+  } = useStatusBlocksLabels();
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   // a non-UTC page zone leads, as the visible text is in it; each zone once
   const lead = pageTimeZone && pageTimeZone !== "UTC" ? pageTimeZone : timezone;
@@ -293,11 +305,11 @@ function RichTimestamp({
           {timezones.map((zone) => (
             <StatusTimestampRow
               key={zone}
-              value={formatInTimeZone(date, zone)}
+              value={formatZonedTimestamp(date, zone)}
               label={zone}
             />
           ))}
-          <StatusTimestampRow value={relative} label="Relative" />
+          <StatusTimestampRow value={relative} label={relativeTime} />
         </dl>
       </HoverCardContent>
     </HoverCard>

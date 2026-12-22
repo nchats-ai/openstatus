@@ -70,6 +70,10 @@ export type StatusBlocksLabels = {
   formatDay: (day: string) => string;
   /** Compact banner stamp such as `Oct 03, 2026 14:41 (UTC)`. */
   formatTimestamp: (d: Date) => string;
+  /** Row label of the hover card's relative time. Default: "Relative". */
+  relativeTime?: string;
+  /** A hover row or tooltip stamp with seconds, in `timeZone`. */
+  formatZonedTimestamp?: (d: Date, timeZone: string) => string;
   /**
    * IANA zone the formatters render in, when not UTC. The rich timestamp
    * hover card adds a row for it next to the viewer's zone and UTC.

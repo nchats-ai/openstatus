@@ -12,6 +12,7 @@ import {
 } from "@openstatus/ui/components/blocks/status-layout";
 import { Stack } from "@openstatus/ui/components/custom/stack";
 import { useQuery } from "@tanstack/react-query";
+import { useLocale } from "next-intl";
 import { useParams } from "next/navigation";
 
 import {
@@ -25,11 +26,13 @@ import {
   StatusMonitorCard,
 } from "@/components/content/status/blocks";
 import { useStatusPage } from "@/components/status-page/floating-button";
+import { viewerLocale } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
 
 export default function Page() {
   const { domain } = useParams<{ domain: string }>();
   const trpc = useTRPC();
+  const locale = useLocale();
   const { timezone } = useStatusPage();
   const { data: page } = useQuery(
     trpc.statusPage.get.queryOptions({ slug: domain }),
@@ -59,7 +62,7 @@ export default function Page() {
                   ...item,
                   // TODO: create formatter
                   timestamp: new Date(item.timestamp).toLocaleString(
-                    "default",
+                    viewerLocale(locale),
                     {
                       day: "numeric",
                       month: "short",

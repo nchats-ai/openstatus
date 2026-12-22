@@ -9,6 +9,7 @@ import {
 } from "@openstatus/ui/components/ui/chart";
 import { Skeleton } from "@openstatus/ui/components/ui/skeleton";
 import { cn } from "@openstatus/ui/lib/utils";
+import { useLocale } from "next-intl";
 import { useState } from "react";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import type { AxisDomain } from "recharts/types/util/types";
@@ -48,9 +49,9 @@ function avg(values: number[]) {
   );
 }
 
-function formatAnnotation(values: number[]) {
+function formatAnnotation(values: number[], locale: string) {
   if (values.length === 0) return "N/A";
-  return formatMilliseconds(avg(values));
+  return formatMilliseconds(avg(values), locale);
 }
 
 export function ChartAreaPercentiles({
@@ -75,16 +76,32 @@ export function ChartAreaPercentiles({
     p99Latency: number;
   }[];
 }) {
+  const locale = useLocale();
   const [activeSeries, setActiveSeries] = useState<
     Array<keyof typeof chartConfig>
   >(["p75Latency"]);
 
   const annotation = {
-    p50Latency: formatAnnotation(data.map((item) => item.p50Latency)),
-    p75Latency: formatAnnotation(data.map((item) => item.p75Latency)),
-    p90Latency: formatAnnotation(data.map((item) => item.p90Latency)),
-    p95Latency: formatAnnotation(data.map((item) => item.p95Latency)),
-    p99Latency: formatAnnotation(data.map((item) => item.p99Latency)),
+    p50Latency: formatAnnotation(
+      data.map((item) => item.p50Latency),
+      locale,
+    ),
+    p75Latency: formatAnnotation(
+      data.map((item) => item.p75Latency),
+      locale,
+    ),
+    p90Latency: formatAnnotation(
+      data.map((item) => item.p90Latency),
+      locale,
+    ),
+    p95Latency: formatAnnotation(
+      data.map((item) => item.p95Latency),
+      locale,
+    ),
+    p99Latency: formatAnnotation(
+      data.map((item) => item.p99Latency),
+      locale,
+    ),
   };
 
   return (

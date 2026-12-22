@@ -2,6 +2,10 @@ import { UTCDate } from "@date-fns/utc";
 import type { StatusBlocksLabels } from "@openstatus/ui/components/blocks/status-i18n";
 import { endOfDay, format, isSameDay, startOfDay } from "date-fns";
 
+// date-fns writes durations in the page's language (`DateFnsProvider`): this is
+// no time at all in English and in Portuguese.
+export const NO_DURATION = new Set(["0 seconds", "0 segundos"]);
+
 /**
  * Formats a date range in a human-readable format.
  *

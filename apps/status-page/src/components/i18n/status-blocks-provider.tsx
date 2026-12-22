@@ -19,6 +19,7 @@ import {
   formatDateRangeParts,
   formatDateTime,
   formatTimestamp,
+  numberLocale,
 } from "@/lib/formatter";
 
 /**
@@ -143,9 +144,15 @@ export function StatusBlocksProvider({
       formatDay: (day: string) =>
         formatDate(new Date(day), { month: "short", locale }),
       timeZone: timezone,
-      // the banner stamp is en-US throughout, zone name included
+      // the banner stamp is en-US, zone name included, except in Portuguese
       formatTimestamp: (d: Date) =>
-        `${formatTimestamp(d, timezone)} (${timeZoneShortName(timezone, "en-US", d)})`,
+        `${formatTimestamp(d, timezone, false, locale)} (${timeZoneShortName(timezone, numberLocale(locale), d)})`,
+      // the hover rows are English in the blocks; only Portuguese replaces them
+      ...(locale === "pt" && {
+        relativeTime: t("Relative"),
+        formatZonedTimestamp: (d: Date, zone: string) =>
+          formatTimestamp(d, zone, true, locale),
+      }),
       formatDateRange: (from?: Date, to?: Date) => {
         const range = formatDateRange(from, to, locale, timezone);
         const instants = [from, to].filter((d): d is Date => d !== undefined);

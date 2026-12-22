@@ -9,6 +9,7 @@ import {
 } from "@openstatus/ui/components/ui/chart";
 import { Skeleton } from "@openstatus/ui/components/ui/skeleton";
 import { cn } from "@openstatus/ui/lib/utils";
+import { useLocale } from "next-intl";
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
@@ -45,14 +46,27 @@ export function ChartBarUptime({
     degraded: number;
   }[];
 }) {
+  const locale = useLocale();
   const [activeSeries, setActiveSeries] = useState<
     Array<keyof typeof chartConfig>
   >(["success", "error", "degraded"]);
 
   const annotation = {
-    success: formatNumber(data.reduce((acc, item) => acc + item.success, 0)),
-    error: formatNumber(data.reduce((acc, item) => acc + item.error, 0)),
-    degraded: formatNumber(data.reduce((acc, item) => acc + item.degraded, 0)),
+    success: formatNumber(
+      data.reduce((acc, item) => acc + item.success, 0),
+      undefined,
+      locale,
+    ),
+    error: formatNumber(
+      data.reduce((acc, item) => acc + item.error, 0),
+      undefined,
+      locale,
+    ),
+    degraded: formatNumber(
+      data.reduce((acc, item) => acc + item.degraded, 0),
+      undefined,
+      locale,
+    ),
   };
 
   return (

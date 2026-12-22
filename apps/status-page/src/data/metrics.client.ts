@@ -315,6 +315,7 @@ export function mapLatency(
 export function latencyByMonitorId(
   monitors: RouterOutputs["statusPage"]["getMonitors"] = [],
   percentile: (typeof PERCENTILES)[number] = "p75",
+  locale?: string,
 ) {
   const field = PERCENTILE_MAP[percentile];
   const map = new Map<string, string>();
@@ -326,7 +327,10 @@ export function latencyByMonitorId(
     if (points.length === 0) continue;
     const avg = points.reduce((sum, value) => sum + value, 0) / points.length;
     // compact chip: drop the unit space ("117 ms" -> "117ms")
-    map.set(monitor.id.toString(), formatMilliseconds(avg).replace(" ", ""));
+    map.set(
+      monitor.id.toString(),
+      formatMilliseconds(avg, locale).replace(" ", ""),
+    );
   }
   return map;
 }

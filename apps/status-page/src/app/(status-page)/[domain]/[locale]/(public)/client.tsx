@@ -25,7 +25,7 @@ import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import { Separator } from "@openstatus/ui/components/ui/separator";
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { useExtracted } from "next-intl";
+import { useExtracted, useLocale } from "next-intl";
 import { notFound, useParams } from "next/navigation";
 import { useMemo } from "react";
 
@@ -64,6 +64,7 @@ import { StatusFeed } from "@/components/status-page/status-feed";
 import { latencyByMonitorId } from "@/data/metrics.client";
 import { useEmbed } from "@/hooks/use-embed";
 import { usePathnamePrefix } from "@/hooks/use-pathname-prefix";
+import { localizeUptime } from "@/lib/formatter";
 import { updatesWithImpactChanges } from "@/lib/report-impacts";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -74,6 +75,7 @@ export function Client() {
   const embed = useEmbed();
   const trpc = useTRPC();
   const t = useExtracted();
+  const locale = useLocale();
 
   // NOTE: we cannot use `cardType` and `barType` here because of queryKey changes
   // It wouldn't match the server prefetch keys and we would have to refetch the page here
@@ -142,8 +144,8 @@ export function Client() {
     ),
   );
   const latencyMap = useMemo(
-    () => latencyByMonitorId(monitorsLatency, "p75"),
-    [monitorsLatency],
+    () => latencyByMonitorId(monitorsLatency, "p75", locale),
+    [monitorsLatency, locale],
   );
   const latencyPending = !monitorsLatency && isLatencyFetching;
 
@@ -466,6 +468,7 @@ function ComponentCard({
   latency?: { label: string; isLoading: boolean; value?: string; href: string };
 }) {
   const t = useExtracted();
+  const locale = useLocale();
   return (
     <StatusComponent variant={status}>
       <StatusComponentHeader>
@@ -494,7 +497,9 @@ function ComponentCard({
               {isLoading ? (
                 <StatusComponentUptimeSkeleton />
               ) : (
-                <StatusComponentUptime>{uptime}</StatusComponentUptime>
+                <StatusComponentUptime>
+                  {uptime && localizeUptime(uptime, locale)}
+                </StatusComponentUptime>
               )}
               <StatusComponentIcon />
             </>
