@@ -1,4 +1,4 @@
-import { and, eq } from "@openstatus/db";
+import { and, eq, isNull } from "@openstatus/db";
 import {
   pageSubscriber,
   selectPageSubscriberSchema,
@@ -86,11 +86,14 @@ export async function verifySelfSignupSubscriber(args: {
     const updated = await tx
       .update(pageSubscriber)
       .set({ acceptedAt: new Date(), updatedAt: new Date() })
-      // Signup may rotate the token after the lookup above.
+      // Signup may rotate the token after the lookup above. A pending row that
+      // was unsubscribed is over: accepting it would confirm a subscription
+      // that gets no e-mails.
       .where(
         and(
           eq(pageSubscriber.id, row.id),
           eq(pageSubscriber.token, input.token),
+          isNull(pageSubscriber.unsubscribedAt),
         ),
       )
       .returning()

@@ -71,6 +71,8 @@ const EMAILS = {
   scopeUnverified: "svc-scope-unverified@example.com",
   scopeUnsubbed: "svc-scope-unsubbed@example.com",
   unsub: "svc-unsub-test@example.com",
+  unsubOther: "svc-unsub-other-test@example.com",
+  unsubPending: "svc-unsub-pending-test@example.com",
   unsubWorkspaceEmail: "svc-unsub-ws-email-test@example.com",
   unsubWorkspaceId: "svc-unsub-ws-id-test@example.com",
   unsubWorkspaceDenied: "svc-unsub-ws-denied-test@example.com",
@@ -970,6 +972,59 @@ describe("unsubscribeSubscriber", () => {
       entityId: subscriberId,
     });
     expect(rows).toHaveLength(0);
+  });
+
+  test("ends only the subscription of its token", async () => {
+    const translation = await createPage(WORKSPACE_ID);
+    const subscribe = async (address: string, pageId: number) => {
+      const { id, token } = await upsertSelfSignupSubscriber({
+        visitor: null,
+        input: { email: address, pageId },
+      });
+      if (!token) throw new Error("Token is undefined");
+      await verifySelfSignupSubscriber({ input: { token } });
+      return { id, token };
+    };
+    const ended = await subscribe(email, PAGE_ID);
+    const others = [
+      await subscribe(EMAILS.unsubOther, PAGE_ID),
+      await subscribe(email, translation.id),
+    ];
+
+    await unsubscribeSubscriber({ input: { token: ended.token } });
+
+    const active = async (id: number) => {
+      const row = await db.query.pageSubscriber.findFirst({
+        where: eq(pageSubscriber.id, id),
+      });
+      return row?.unsubscribedAt === null;
+    };
+    expect(await active(ended.id)).toBe(false);
+    for (const other of others) expect(await active(other.id)).toBe(true);
+
+    // the address may come back, and its old link does not end that
+    const again = await subscribe(email, PAGE_ID);
+    expect(again.token).not.toBe(ended.token);
+    await unsubscribeSubscriber({ input: { token: ended.token } });
+    expect(await active(again.id)).toBe(true);
+  });
+
+  test("ends a pending subscription, which its link then no longer confirms", async () => {
+    const pending = await upsertSelfSignupSubscriber({
+      visitor: null,
+      input: { email: EMAILS.unsubPending, pageId: PAGE_ID },
+    });
+    if (!pending.token) throw new Error("Token is undefined");
+    const input = { token: pending.token };
+
+    await unsubscribeSubscriber({ input });
+
+    expect(await verifySelfSignupSubscriber({ input })).toBeNull();
+    const row = await db.query.pageSubscriber.findFirst({
+      where: eq(pageSubscriber.id, pending.id),
+    });
+    expect(row?.unsubscribedAt).toBeInstanceOf(Date);
+    expect(row?.acceptedAt).toBeNull();
   });
 });
 
