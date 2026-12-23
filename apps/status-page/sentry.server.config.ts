@@ -10,9 +10,9 @@ Sentry.init({
   ...sentryPrivacyDefaults,
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
 
-  // A trace holds the request's URL, and the links of the e-mails carry the
-  // subscriber's token in theirs
-  tracesSampleRate: 0,
+  // No `tracesSampleRate`: a trace holds the request's URL, and the links of the
+  // e-mails carry the subscriber's token in theirs. A rate of 0 would still
+  // trace a request that asks for it (`sentry-trace` header).
 
   // Setting this option to true will print useful information to the console while you're setting up Sentry.
   debug: false,
