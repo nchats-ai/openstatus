@@ -15,7 +15,8 @@ changes:
   root of the page's host.
 - The status page footer links to this repository.
 - An instance without an OpenPanel client ID sends no analytics, and the images
-  are built without one.
+  are built without one. The server and the workflows send their logs to Axiom
+  only with an `AXIOM_TOKEN`.
 - A status page can live under a path of another page's host
   (`status.acme.com/en`, below).
 - The upstream GitHub workflows are replaced by one that builds four images.
