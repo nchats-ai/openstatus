@@ -3,6 +3,7 @@ import { render } from "react-email";
 import { Resend } from "resend";
 
 import { env } from "./env";
+import { sendErrorText } from "./send-error";
 
 export const resend = new Resend(env.RESEND_API_KEY);
 
@@ -57,7 +58,10 @@ export const sendEmail = async (
         `Error sending email "${email.subject}": ${error.message}`,
       );
     }
-    console.error(`Error sending email "${email.subject}":`, error);
+    console.error(
+      `Error sending email "${email.subject}":`,
+      sendErrorText(error),
+    );
   }
   return data?.id;
 };
@@ -83,7 +87,10 @@ export const sendBatchEmailHtml = async (
     opts.idempotencyKey ? { idempotencyKey: opts.idempotencyKey } : undefined,
   );
   if (error && error.name !== "invalid_idempotent_request") {
-    console.error(`Error sending batch of ${emails.length} emails:`, error);
+    console.error(
+      `Error sending batch of ${emails.length} emails:`,
+      sendErrorText(error),
+    );
   }
 };
 

@@ -1,3 +1,5 @@
+import { avatarUrl } from "@/lib/avatar";
+
 /** A workspace as avatar, name and `slug plan` line. */
 export function WorkspaceSummary({
   slug,
@@ -11,10 +13,7 @@ export function WorkspaceSummary({
   return (
     <div data-slot="workspace-summary" className="flex items-center gap-3">
       <div className="size-8 shrink-0 overflow-hidden rounded-lg">
-        <img
-          src={`https://api.dicebear.com/9.x/glass/svg?seed=${slug}`}
-          alt=""
-        />
+        <img src={avatarUrl(slug)} alt="" />
       </div>
       <div className="grid min-w-0 text-sm leading-tight">
         <div className="truncate font-medium">

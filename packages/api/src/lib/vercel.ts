@@ -10,6 +10,12 @@ import { hasTrustedCertificate } from "./tls";
 const VERCEL_API_ORIGIN = "https://api.vercel.com";
 
 export async function vercelFetch(path: string, init?: RequestInit) {
+  if (env.SELF_HOST) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "A self-hosted instance does not manage its domains at Vercel.",
+    });
+  }
   // URL parsing resolves `..` segments and `#` cuts the query — refuse any
   // path that doesn't survive normalization unchanged.
   const url = new URL(path, VERCEL_API_ORIGIN);
@@ -32,6 +38,8 @@ export async function vercelFetch(path: string, init?: RequestInit) {
 }
 
 export async function addDomainToVercel(domain: string): Promise<void> {
+  // a self-hosted instance answers for its domains itself
+  if (env.SELF_HOST) return;
   const response = await vercelFetch(
     `/v9/projects/${env.PROJECT_ID_VERCEL}/domains?teamId=${env.TEAM_ID_VERCEL}`,
     {
@@ -177,6 +185,7 @@ export async function removeDomainFromVercelIfUnused(
 }
 
 export async function removeDomainFromVercel(domain: string) {
+  if (env.SELF_HOST) return;
   const response = await vercelFetch(
     `/v9/projects/${env.PROJECT_ID_VERCEL}/domains/${encodeURIComponent(domain)}?teamId=${env.TEAM_ID_VERCEL}`,
     { method: "DELETE" },

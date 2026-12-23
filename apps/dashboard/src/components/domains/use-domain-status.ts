@@ -3,8 +3,10 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
 
 import type { StepCardVariant } from "@/components/content/form/step-card";
+import { isSelfHosted } from "@/lib/self-host";
 import { useTRPC } from "@/lib/trpc/client";
 
+/** Asks Vercel, so a self-hosted instance has no status to show. */
 export function useDomainStatus(domain?: string) {
   const trpc = useTRPC();
   const {
@@ -12,14 +14,24 @@ export function useDomainStatus(domain?: string) {
     refetch: refetchDomain,
     isLoading: isLoadingDomain,
     isRefetching: isRefetchingDomain,
-  } = useQuery(trpc.domain.getDomainResponse.queryOptions({ domain }));
+  } = useQuery(
+    trpc.domain.getDomainResponse.queryOptions(
+      { domain },
+      { enabled: !isSelfHosted },
+    ),
+  );
   const {
     data: configJson,
     refetch: refetchConfig,
     isError: isConfigError,
     isLoading: isLoadingConfig,
     isRefetching: isRefetchingConfig,
-  } = useQuery(trpc.domain.getConfigResponse.queryOptions({ domain }));
+  } = useQuery(
+    trpc.domain.getConfigResponse.queryOptions(
+      { domain },
+      { enabled: !isSelfHosted },
+    ),
+  );
   const {
     data: verificationJson,
     refetch: refetchVerification,
@@ -28,7 +40,7 @@ export function useDomainStatus(domain?: string) {
   } = useQuery(
     trpc.domain.verifyDomain.queryOptions(
       { domain },
-      { enabled: !domainJson?.verified },
+      { enabled: !isSelfHosted && !domainJson?.verified },
     ),
   );
 
@@ -54,6 +66,8 @@ export function useDomainStatus(domain?: string) {
   );
 
   const refreshAll = useCallback(() => {
+    // a refetch ignores `enabled`
+    if (isSelfHosted) return;
     refetchDomain();
     refetchConfig();
     refetchVerification();

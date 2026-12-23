@@ -1,4 +1,5 @@
 import type { LoggerInstance } from "@auth/core/types";
+import { withoutQueryParams } from "@openstatus/api/src/trpc-errors";
 // Import from next-auth, not @auth/core: guarantees the same class next-auth
 // throws, even if the catalog and next-auth pin different @auth/core versions.
 import { AuthError } from "next-auth";
@@ -17,7 +18,8 @@ export const logger: Partial<LoggerInstance> = {
 
     const cause = error.cause;
     if (cause && typeof cause === "object" && "err" in cause) {
-      const { err, ...data } = cause as { err: unknown };
+      const { err: thrown, ...data } = cause as { err: unknown };
+      const err = withoutQueryParams(thrown);
       if (err instanceof Error) console.error("[auth][cause]:", err.stack);
       console.error("[auth][details]:", JSON.stringify(data, null, 2));
     } else if (error.stack) {

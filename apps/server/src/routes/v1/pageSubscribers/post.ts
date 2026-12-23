@@ -95,7 +95,7 @@ export function registerPostPageSubscriber(api: typeof pageSubscribersApi) {
     if (alreadySubscribed) {
       throw new OpenStatusApiError({
         code: "CONFLICT",
-        message: `Email ${input.email} already subscribed`,
+        message: "Email already subscribed",
       });
     }
 

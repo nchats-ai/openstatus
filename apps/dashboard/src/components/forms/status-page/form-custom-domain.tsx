@@ -39,6 +39,7 @@ import { ButtonDesktopOnly } from "@/components/content/form/controls";
 import { FormCardItem, FormRoot } from "@/components/content/form/layout";
 import DomainConfiguration from "@/components/domains/domain-configuration";
 import { useDomainStatus } from "@/components/domains/use-domain-status";
+import { isSelfHosted } from "@/lib/self-host";
 
 const schema = z.object({
   domain: z.string(),
@@ -131,7 +132,7 @@ export function FormCustomDomain({
               )}
             />
           </FormCardContent>
-          {defaultValues?.domain ? (
+          {defaultValues?.domain && !isSelfHosted ? (
             <>
               <FormCardSeparator />
               <FormCardContent>
@@ -166,15 +167,17 @@ export function FormCustomDomain({
               </Button>
             ) : (
               <Stack direction="row" align="center" gap="2">
-                <ButtonDesktopOnly
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={isPending || isLoading}
-                  onClick={refresh}
-                >
-                  {isLoading ? "Refreshing..." : "Refresh configuration"}
-                </ButtonDesktopOnly>
+                {isSelfHosted ? null : (
+                  <ButtonDesktopOnly
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={isPending || isLoading}
+                    onClick={refresh}
+                  >
+                    {isLoading ? "Refreshing..." : "Refresh configuration"}
+                  </ButtonDesktopOnly>
+                )}
                 <Button size="sm" type="submit" disabled={isPending}>
                   {isPending ? "Submitting..." : "Submit"}
                 </Button>

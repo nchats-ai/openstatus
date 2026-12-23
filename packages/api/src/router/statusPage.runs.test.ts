@@ -204,7 +204,10 @@ describe("statusPage.getUptime in runs mode", () => {
       monitorIds: [cloudMonitorId],
       timezone: "Europe/Berlin",
     });
-    const cloud = result?.find((c) => c.monitor?.id === Number(cloudMonitorId));
+    const cloudId = berlin?.pageComponents.find(
+      (c) => c.monitorId === Number(cloudMonitorId),
+    )?.id;
+    const cloud = result?.find((c) => c.id === cloudId);
     expect(cloud?.timeZone).toBe("Europe/Berlin");
     expect(cloud?.data.find((d) => d.day === day)?.card[0]?.value).toBe(
       "96 runs",

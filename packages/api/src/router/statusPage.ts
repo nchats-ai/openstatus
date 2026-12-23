@@ -86,6 +86,14 @@ function parsePageComponents(raw: unknown) {
     );
 }
 
+// The page's payload is public, so a private component keeps its status and
+// events but none of its monitor (url, assertions, regions…).
+function withoutPrivateMonitor<
+  T extends { public: boolean; monitor?: unknown },
+>(component: T) {
+  return component.public ? component : { ...component, monitor: null };
+}
+
 function monitorMetricsProcedures(
   type: "http" | "tcp" | "dns" | "icmp" | "grpc",
 ) {
@@ -332,7 +340,7 @@ export const statusPageRouter = createTRPCRouter({
         }
 
         return {
-          ...c,
+          ...withoutPrivateMonitor(c),
           status,
           events,
         };
@@ -588,16 +596,17 @@ export const statusPageRouter = createTRPCRouter({
                 : c,
             )
           : pageComponents;
+      const publicMonitors = monitorsWithPrivateLocationCount.filter(
+        (m) => m.public,
+      );
 
       return selectPublicPageSchemaWithRelation.parse({
         ..._page,
         customTheme,
-        monitors: monitorsWithPrivateLocationCount,
+        monitors: publicMonitors,
         monitorGroups,
         trackers,
-        incidents:
-          monitorsWithPrivateLocationCount.flatMap((m) => m.monitorIncidents) ??
-          [],
+        incidents: publicMonitors.flatMap((m) => m.monitorIncidents) ?? [],
         statusReports,
         maintenances,
         workspacePlan: _page.workspace.plan,
@@ -610,7 +619,7 @@ export const statusPageRouter = createTRPCRouter({
         status,
         lastEvents,
         openEvents,
-        pageComponents: publicPageComponents,
+        pageComponents: publicPageComponents.map(withoutPrivateMonitor),
         pageComponentGroups: _page.pageComponentGroups,
         whiteLabel,
       });
@@ -632,10 +641,11 @@ export const statusPageRouter = createTRPCRouter({
       });
       if (!_page) return null;
 
-      // Extract monitor components for backwards compatibility
+      // Extract public monitor components for backwards compatibility
       const monitorComponents = _page.pageComponents.filter(
         (c) =>
           c.type === "monitor" &&
+          c.public &&
           c.monitor &&
           c.monitor.active &&
           !c.monitor.deletedAt,
@@ -683,7 +693,7 @@ export const statusPageRouter = createTRPCRouter({
         incidents,
         statusReports,
         maintenances: _page.maintenances,
-        pageComponents: _page.pageComponents,
+        pageComponents: _page.pageComponents.map(withoutPrivateMonitor),
         pageComponentGroups: _page.pageComponentGroups,
         workspacePlan: _page.workspace.plan,
         whiteLabel,
@@ -877,8 +887,8 @@ export const statusPageRouter = createTRPCRouter({
           description: c.description,
           type: c.type,
           public: c.public,
-          // For monitor-type components, include monitor fields
-          ...(c.monitor ? { monitor: c.monitor } : {}),
+          // For public monitor-type components, include monitor fields
+          ...(c.public && c.monitor ? { monitor: c.monitor } : {}),
           data: processedData,
           uptime,
           // the zone the days were grouped in, UTC if the page's was rejected

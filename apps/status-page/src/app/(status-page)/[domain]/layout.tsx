@@ -101,7 +101,8 @@ export async function generateMetadata({
     ...defaultMetadata,
     title: {
       template: `%s | ${page.title}`,
-      default: page?.title,
+      // `default` would take the root layout's "| Status Page"
+      absolute: page.title,
     },
     description: page?.description,
     robots: page?.allowIndex
