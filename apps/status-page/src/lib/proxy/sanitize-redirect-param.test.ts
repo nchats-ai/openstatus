@@ -26,6 +26,17 @@ describe("sanitizeRedirectParam", () => {
     expect(sanitizeRedirectParam("/\\evil.com")).toBeNull();
   });
 
+  // as read from the query: `/%09/evil.com` arrives holding the tab itself
+  test.each([
+    "/\\evil.com",
+    "/\t/evil.com",
+    "/.//evil.com",
+    "/x/..//evil.com",
+    "/%2e//evil.com",
+  ])("%j resolves off the site → null", (value) => {
+    expect(sanitizeRedirectParam(value)).toBeNull();
+  });
+
   test("whitespace and control characters → null", () => {
     expect(sanitizeRedirectParam("/foo bar")).toBeNull();
     expect(sanitizeRedirectParam("/foo\nbar")).toBeNull();

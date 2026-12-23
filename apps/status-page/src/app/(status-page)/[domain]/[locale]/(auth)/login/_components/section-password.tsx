@@ -16,6 +16,7 @@ import {
 import { FormPassword } from "@/components/forms/form-password";
 import { mountPathOf } from "@/lib/page-address";
 import { createProtectedCookieKey } from "@/lib/protected";
+import { sanitizeRedirectParam } from "@/lib/proxy/sanitize-redirect-param";
 import { useTRPC } from "@/lib/trpc/client";
 
 export function SectionPassword() {
@@ -50,13 +51,11 @@ export function SectionPassword() {
             });
             if (result) {
               setPassword(values.password);
-              const redirect = searchParams.get("redirect");
               // Only allow safe relative paths to prevent XSS via javascript: URLs
-              if (redirect?.startsWith("/") && !redirect.startsWith("//")) {
-                router.push(redirect);
-              } else {
-                router.push(mountPathOf(page?.customDomain) || "/");
-              }
+              const redirect = sanitizeRedirectParam(
+                searchParams.get("redirect"),
+              );
+              router.push(redirect ?? (mountPathOf(page?.customDomain) || "/"));
             }
           }}
         />

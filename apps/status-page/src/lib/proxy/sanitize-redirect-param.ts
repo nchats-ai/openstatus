@@ -13,6 +13,7 @@
  *    a scheme-less authority and can escape the host)
  *  - whitespace / control characters (which cause `new URL(...)` to throw or
  *    get silently mangled across parsers)
+ *  - dot segments that resolve to a `//…` path, such as `/.//evil.com`
  */
 export function sanitizeRedirectParam(value: string | null): string | null {
   if (!value) return null;
@@ -20,5 +21,7 @@ export function sanitizeRedirectParam(value: string | null): string | null {
   if (value.startsWith("//") || value.startsWith("/\\")) return null;
   // oxlint-disable-next-line no-control-regex -- control characters are what this rejects
   if (/[\s\x00-\x1f]/.test(value)) return null;
+  // any base will do: only the resolved path is read
+  if (new URL(value, "http://localhost").pathname.startsWith("//")) return null;
   return value;
 }
