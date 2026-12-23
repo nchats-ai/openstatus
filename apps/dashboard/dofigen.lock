@@ -27,7 +27,6 @@ effective: |
         NODE_ENV: production
         UNKEY_TOKEN: test
         PNPM_HOME: /pnpm
-        NEXT_PUBLIC_OPENPANEL_CLIENT_ID: test
         TINY_BIRD_API_KEY: test
         RESEND_API_KEY: test
         TEAM_ID_VERCEL: test
@@ -192,7 +191,6 @@ resources:
             # Build-time environment variables (placeholder values, overwritten by .env.docker at runtime)
             DATABASE_URL: http://libsql:8080
             DATABASE_AUTH_TOKEN: test
-            NEXT_PUBLIC_OPENPANEL_CLIENT_ID: test
             NEXT_PUBLIC_URL: http://localhost:3002
             TEAM_ID_VERCEL: test
             PROJECT_ID_VERCEL: test

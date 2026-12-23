@@ -161,7 +161,9 @@ async function noop() {
   return {
     track: (opts: EventProps & TrackProperties): Promise<unknown> => {
       return new Promise((resolve) => {
-        console.log(`>>> Track Noop Event: ${opts.name}`);
+        if (env.NODE_ENV !== "production") {
+          console.log(`>>> Track Noop Event: ${opts.name}`);
+        }
         resolve(null);
       });
     },

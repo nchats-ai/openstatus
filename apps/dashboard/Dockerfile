@@ -59,7 +59,6 @@ ENV \
     NODE_ENV="production" \
     UNKEY_TOKEN="test" \
     PNPM_HOME="/pnpm" \
-    NEXT_PUBLIC_OPENPANEL_CLIENT_ID="test" \
     TINY_BIRD_API_KEY="test" \
     RESEND_API_KEY="test" \
     TEAM_ID_VERCEL="test"

@@ -11,6 +11,8 @@ changes:
 - E-mails carry only the sender, names, addresses and links you configure
   (below).
 - The status page footer links to this repository.
+- An instance without an OpenPanel client ID sends no analytics, and the images
+  are built without one.
 - A status page can live under a path of another page's host
   (`status.acme.com/en`, below).
 - The upstream GitHub workflows are replaced by one that builds four images.

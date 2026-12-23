@@ -49,7 +49,6 @@ ENV \
     NEXT_PUBLIC_URL="http://localhost:3002" \
     PNPM_HOME="/pnpm" \
     DATABASE_AUTH_TOKEN="test" \
-    NEXT_PUBLIC_OPENPANEL_CLIENT_ID="test" \
     TEAM_ID_VERCEL="test" \
     UNKEY_API_ID="test" \
     PROJECT_ID_VERCEL="test" \

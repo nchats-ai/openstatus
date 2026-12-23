@@ -36,7 +36,6 @@ effective: |
         NEXT_PUBLIC_URL: http://localhost:3002
         PNPM_HOME: /pnpm
         DATABASE_AUTH_TOKEN: test
-        NEXT_PUBLIC_OPENPANEL_CLIENT_ID: test
         TEAM_ID_VERCEL: test
         UNKEY_API_ID: test
         PROJECT_ID_VERCEL: test
@@ -190,7 +189,6 @@ resources:
             # Build-time environment variables (placeholder values, overwritten by .env.docker at runtime)
             DATABASE_URL: http://libsql:8080
             DATABASE_AUTH_TOKEN: test
-            NEXT_PUBLIC_OPENPANEL_CLIENT_ID: test
             NEXT_PUBLIC_URL: http://localhost:3002
             TEAM_ID_VERCEL: test
             PROJECT_ID_VERCEL: test
