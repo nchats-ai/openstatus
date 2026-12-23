@@ -93,7 +93,9 @@ function markIdentitySent(key: string) {
 }
 
 export async function setupAnalytics(props: IdentifyProps) {
-  if (env.NODE_ENV !== "production") {
+  // Without a client ID the SDK still calls the hosted API, with the caller's
+  // address and identity: an instance that sets none sends nothing.
+  if (env.NODE_ENV !== "production" || !env.NEXT_PUBLIC_OPENPANEL_CLIENT_ID) {
     return noop();
   }
 
