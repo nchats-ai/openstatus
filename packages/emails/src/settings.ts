@@ -112,12 +112,17 @@ export function statusPageUrl(page: PageAddress) {
 /**
  * The headers with which a mail service ends one subscription (RFC 8058). The
  * status-page app answers the address at the root of the page's host, also for
- * a page under a path of it.
+ * a page under a path of it. None for a domain that is not one: `>` in it would
+ * end the address and let another follow, `@` would name another host.
  */
-export function oneClickUnsubscribeHeaders(page: PageAddress, token: string) {
-  const [scheme, , host] = statusPageUrl(page).split("/");
+export function oneClickUnsubscribeHeaders(
+  page: PageAddress,
+  token: string,
+): Record<string, string> {
+  const [, , host] = statusPageUrl(page).split("/");
+  if (!/^[a-z0-9.-]+(:\d+)?$/i.test(host)) return {};
   return {
-    "List-Unsubscribe": `<${scheme}//${host}/api/unsubscribe/${token}>`,
+    "List-Unsubscribe": `<https://${host}/api/unsubscribe/${token}>`,
     "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
   };
 }

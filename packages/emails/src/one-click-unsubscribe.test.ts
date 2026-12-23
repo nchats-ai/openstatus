@@ -93,6 +93,18 @@ describe.each(Object.entries(kinds))("%s", (_, send) => {
       })),
     );
   });
+
+  test.each([
+    "a.b>, <mailto:other?subject=x",
+    "a.b>, <mailto:other@example.com",
+    "status.acme.com@example.com",
+  ])("of a page whose domain is not one (%s) carries none", async (domain) => {
+    await send({ pageSlug: "acme", customDomain: domain });
+    expect(sent.length).toBe(subscribers.length);
+    expect(JSON.stringify(sent.map(({ headers }) => headers))).not.toContain(
+      "List-Unsubscribe",
+    );
+  });
 });
 
 test("no other e-mail carries them", async () => {

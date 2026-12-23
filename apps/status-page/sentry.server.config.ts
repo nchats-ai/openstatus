@@ -10,8 +10,9 @@ Sentry.init({
   ...sentryPrivacyDefaults,
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
 
-  // Adjust this value in production, or use tracesSampler for greater control
-  tracesSampleRate: 0.2,
+  // A trace holds the request's URL, and the links of the e-mails carry the
+  // subscriber's token in theirs
+  tracesSampleRate: 0,
 
   // Setting this option to true will print useful information to the console while you're setting up Sentry.
   debug: false,
