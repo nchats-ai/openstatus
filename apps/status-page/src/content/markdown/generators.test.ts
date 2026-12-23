@@ -80,7 +80,10 @@ const overview = {
       maintenancesToPageComponents: [{ pageComponent: { name: "Database" } }],
     },
   ],
-  monitors: [{ id: 9, name: "API monitor", status: "success" }],
+  monitors: [
+    { id: 9, name: "API monitor", status: "success", public: true },
+    { id: 10, name: "Internal monitor", status: "success", public: false },
+  ],
   trackers: [],
   homepageUrl: "https://acme.com",
   contactUrl: "mailto:status@acme.com",
@@ -341,6 +344,8 @@ describe("generateMonitorsList", () => {
   test("monitor row with status glyph + .md link", () => {
     const md = generateMonitorsList(overview, BASE);
     expect(md).toContain(`| + API monitor | Operational | /monitors/9.md |`);
+    // that one has no page to link to
+    expect(md).not.toContain("Internal monitor");
   });
 });
 

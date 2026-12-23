@@ -299,10 +299,11 @@ export function generateMonitorsList(
     )}\n`,
   );
 
-  if (page.monitors.length === 0) {
+  const monitors = page.monitors.filter((monitor) => monitor.public);
+  if (monitors.length === 0) {
     out.push("No public monitors.\n");
   } else {
-    const rows = page.monitors.map((m) => [
+    const rows = monitors.map((m) => [
       `${statusGlyph(m.status)} ${m.name}`,
       statusLabel(m.status),
       mdUrl(`monitors/${m.id}`),
