@@ -40,6 +40,8 @@ which takes a host name only.
   throws unless the host's page is itself limited to e-mail domains, and then
   checks the domains of that page.
 - The Slack subscribe command finds a page by host name only.
+- API v1's subscribe route sends a link to the page by its slug, for any page
+  with a custom domain (upstream's behaviour).
 
 ### E-mail settings
 
