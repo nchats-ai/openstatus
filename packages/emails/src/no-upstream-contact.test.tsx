@@ -337,7 +337,9 @@ describe("no upstream contact in any field of a send", () => {
     expect(sent).toHaveLength(27);
     for (const payload of sent) {
       const { react, ...fields } = payload as { react?: React.JSX.Element };
-      expect(JSON.stringify(fields)).not.toMatch(UPSTREAM);
+      const envelope = JSON.stringify(fields);
+      expect(envelope).not.toMatch(UPSTREAM);
+      expect(envelope).not.toContain("undefined");
       if (!react) continue;
       const html = await render(react);
       expect(html).not.toMatch(UPSTREAM);

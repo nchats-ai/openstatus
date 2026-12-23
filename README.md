@@ -25,8 +25,8 @@ run time:
   `SELF_HOST=true` the dashboard also prints the link of a sign-in e-mail it
   could not send: keep its log private.
 
-The upstream compose files and Helm chart do not set them: add them there before
-using those.
+The upstream Helm chart sets only `DASHBOARD_URL`, and the compose files read
+`.env.docker`: add the missing ones there before using those.
 
 | Variable | Format | Used for |
 | --- | --- | --- |
