@@ -3,7 +3,7 @@
 import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useCookieState } from "@openstatus/ui/hooks/use-cookie-state";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useExtracted } from "next-intl";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 
@@ -14,6 +14,7 @@ import {
   SectionTitle,
 } from "@/components/content/layout/section";
 import { FormPassword } from "@/components/forms/form-password";
+import { mountPathOf } from "@/lib/page-address";
 import { createProtectedCookieKey } from "@/lib/protected";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -24,6 +25,9 @@ export function SectionPassword() {
   const trpc = useTRPC();
   const [_, setPassword] = useCookieState(createProtectedCookieKey(domain));
   const router = useRouter();
+  const { data: page } = useQuery(
+    trpc.statusPage.get.queryOptions({ slug: domain }),
+  );
   const verifyPasswordMutation = useMutation(
     trpc.statusPage.verifyPassword.mutationOptions({}),
   );
@@ -51,7 +55,7 @@ export function SectionPassword() {
               if (redirect?.startsWith("/") && !redirect.startsWith("//")) {
                 router.push(redirect);
               } else {
-                router.push("/");
+                router.push(mountPathOf(page?.customDomain) || "/");
               }
             }
           }}

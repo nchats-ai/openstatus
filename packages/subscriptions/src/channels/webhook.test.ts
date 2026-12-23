@@ -430,6 +430,21 @@ describe("sendWebhookNotifications (flavor detection)", () => {
     expect(stringified).toContain("https://status.partner.com/manage/tok-123");
   });
 
+  test("a page under a path keeps it in its links", async () => {
+    resolveFetch(new Response(null, { status: 200 }));
+    const sub = makeSub({
+      token: "tok-123",
+      customDomain: "status.partner.com/en",
+    });
+
+    await sendWebhookNotifications([sub], makeUpdate());
+
+    const [, init] = fetchMock.mock.calls[0];
+    expect(init?.body as string).toContain(
+      "https://status.partner.com/en/manage/tok-123",
+    );
+  });
+
   test("Slack payload links to the event details and the page origin", async () => {
     resolveFetch(new Response(null, { status: 200 }));
     const sub = makeSub({ pageSlug: "demo", pageName: "Demo" });

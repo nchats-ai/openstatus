@@ -26,6 +26,22 @@ describe("statusPageAlternates", () => {
     });
   });
 
+  test("a page under a path keeps it in every address", () => {
+    expect(
+      statusPageAlternates({
+        slug: "acme-en",
+        customDomain: "status.acme.com/en",
+      }),
+    ).toEqual({
+      canonical: "https://status.acme.com/en",
+      types: {
+        "text/markdown": "https://status.acme.com/en/.md",
+        "application/json":
+          "https://status.acme.com/en/api/status/summary.json",
+      },
+    });
+  });
+
   test("null customDomain falls back to subdomain", () => {
     expect(statusPageAlternates({ slug: "acme", customDomain: null })).toEqual({
       canonical: "https://acme.openstatus.dev",

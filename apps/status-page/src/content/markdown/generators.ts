@@ -19,7 +19,7 @@ import {
   humanDuration,
   legend,
   machineReadable,
-  mdUrl,
+  mdUrlOn,
   navLine,
   relativeTime,
   reportStatusGlyph,
@@ -74,6 +74,7 @@ export function generateOverview(
   baseUrl: string,
   showUptime = true,
 ): string {
+  const mdUrl = mdUrlOn(baseUrl);
   const now = Date.now();
   const out: string[] = [];
 
@@ -265,7 +266,7 @@ export function generateOverview(
     }
   }
 
-  if (page.accessType === "public") out.push(machineReadable());
+  if (page.accessType === "public") out.push(machineReadable(baseUrl));
 
   return `${out.join("\n").trimEnd()}\n`;
 }
@@ -274,6 +275,7 @@ export function generateMonitorsList(
   page: OverviewPage,
   baseUrl: string,
 ): string {
+  const mdUrl = mdUrlOn(baseUrl);
   const out: string[] = [];
   out.push(
     frontmatter({
@@ -316,6 +318,7 @@ export function generateEventsList(
   page: OverviewPage,
   baseUrl: string,
 ): string {
+  const mdUrl = mdUrlOn(baseUrl);
   const now = Date.now();
   const out: string[] = [];
   out.push(
@@ -490,6 +493,7 @@ export function generateReport(
   baseUrl: string,
   page?: PageFields,
 ): string {
+  const mdUrl = mdUrlOn(baseUrl);
   const now = Date.now();
   const updates = report.statusReportUpdates;
   const oldest = updates[updates.length - 1];
@@ -570,6 +574,7 @@ export function generateMaintenance(
   baseUrl: string,
   page?: PageFields,
 ): string {
+  const mdUrl = mdUrlOn(baseUrl);
   const out: string[] = [];
   out.push(
     frontmatter({
@@ -627,6 +632,7 @@ export function generateMonitor(
   baseUrl: string,
   page?: PageFields,
 ): string {
+  const mdUrl = mdUrlOn(baseUrl);
   const out: string[] = [];
   out.push(
     frontmatter({

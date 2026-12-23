@@ -3,7 +3,11 @@ import { page } from "@openstatus/db/src/schema";
 import { createPage } from "@openstatus/db/src/test/factories";
 import { beforeAll, describe, expect, test } from "vitest";
 
-import { getPublicStatusPageIndexing, getPublicStatusPageRow } from "..";
+import {
+  getPublicStatusPageIndexing,
+  getPublicStatusPageOwner,
+  getPublicStatusPageRow,
+} from "..";
 import {
   createWorkspaceFixture,
   withTestTransaction,
@@ -67,6 +71,13 @@ describe("getPublicStatusPageRow", () => {
         .where(eq(page.id, p.id));
       expect(
         await getPublicStatusPageRow({ input: { slug: p.slug }, db: tx }),
+      ).toBeNull();
+      // it still holds its address
+      expect(
+        await getPublicStatusPageOwner({ input: { slug: p.slug }, db: tx }),
+      ).toEqual({ workspaceId });
+      expect(
+        await getPublicStatusPageOwner({ input: { slug: "" }, db: tx }),
       ).toBeNull();
     });
   });

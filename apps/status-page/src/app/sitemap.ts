@@ -1,9 +1,13 @@
-import { getPublicStatusPageIndexing } from "@openstatus/services/public-status-page";
+import {
+  getPublicStatusPageIndexing,
+  type PublicStatusPageIndexing,
+} from "@openstatus/services/public-status-page";
 import type { MetadataRoute } from "next";
 import { headers } from "next/headers";
 
 import { getBaseUrl } from "@/lib/base-url";
 import { stripHostPort } from "@/lib/domain";
+import { listMountedPages } from "@/lib/mounted-page";
 import { resolveRoute } from "@/lib/resolve-route";
 import { getQueryClient, trpc } from "@/lib/trpc/server";
 
@@ -23,6 +27,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const row = await getPublicStatusPageIndexing({
     input: { slug: route.prefix },
   });
+  const mounted =
+    route.type === "hostname" ? await listMountedPages(route.prefix) : [];
+  const entries = await Promise.all([row, ...mounted].map(pageEntries));
+  return entries.flat();
+}
+
+async function pageEntries(
+  row: PublicStatusPageIndexing | null,
+): Promise<MetadataRoute.Sitemap> {
   // Only public, indexable pages belong in a sitemap — gated content must not
   // be advertised to crawlers.
   if (!row || !row.allowIndex || row.accessType !== "public") return [];

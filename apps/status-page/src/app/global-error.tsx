@@ -4,6 +4,8 @@ import { Button } from "@openstatus/ui/components/ui/button";
 import * as Sentry from "@sentry/nextjs";
 import { useEffect } from "react";
 
+import { useLocaleHome } from "@/hooks/use-locale-home";
+
 // Rendered in place of the root layout, so nothing from it (NuqsAdapter, tRPC,
 // theme) exists here — plain anchors only, or this page throws too.
 export default function GlobalError({
@@ -13,6 +15,8 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const home = useLocaleHome();
+
   useEffect(() => {
     Sentry.captureException(error);
   }, [error]);
@@ -50,7 +54,7 @@ export default function GlobalError({
                     Try Again
                   </Button>
                   <Button size="lg" asChild>
-                    <a href="/">Go Home</a>
+                    <a href={home}>Go Home</a>
                   </Button>
                 </div>
               </div>

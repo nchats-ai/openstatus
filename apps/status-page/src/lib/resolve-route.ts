@@ -12,6 +12,8 @@ export interface ResolvedRoute {
   localeExplicit: boolean;
   /** The internal path to rewrite to: /{prefix}/{locale}/{rest} */
   rewritePath: string;
+  /** Set by the proxy for a page under a path of its host: `en` of `acme.com/en`. */
+  mountPath?: Locale;
 }
 
 /**

@@ -2,6 +2,7 @@ import { TZDate } from "@date-fns/tz";
 import { timeZoneShortName } from "@openstatus/utils";
 
 import { isoOrNull } from "@/content/status-vocab";
+import { mountPathOf } from "@/lib/page-address";
 
 export type ComponentStatus = "success" | "degraded" | "error" | "info";
 
@@ -160,11 +161,22 @@ export function canonicalUrl(baseUrl: string, path = ""): string {
 /**
  * Root-relative `.md` link for a path under a page (root → `/.md`). Relative on
  * purpose: the frontmatter `canonical` carries the absolute base, so in-body
- * links need not repeat the host.
+ * links need not repeat the host. `mount` is the path of a page under one.
  */
-export function mdUrl(path = ""): string {
+export function mdUrl(path = "", mount = ""): string {
   const clean = path.replace(/^\//, "");
-  return clean ? `/${clean}.md` : "/.md";
+  return clean ? `${mount}/${clean}.md` : `${mount}/.md`;
+}
+
+/** `/en` for the base URL of a page under a path, else "". */
+function mountPathOfUrl(baseUrl: string): string {
+  return mountPathOf(baseUrl.replace(/^https?:\/\//, ""));
+}
+
+/** `mdUrl` for the in-body links of the page at `baseUrl`. */
+export function mdUrlOn(baseUrl: string) {
+  const mount = mountPathOfUrl(baseUrl);
+  return (path = "") => mdUrl(path, mount);
 }
 
 /**
@@ -475,8 +487,9 @@ export function humanDuration(
  * and never see `llms.txt`. Public pages only — a gated page must not advertise
  * JSON endpoints that may not honor its access gate.
  */
-export function machineReadable(): string {
-  return "Machine-readable: [current.json](/api/status/current.json) · [summary.json](/api/status/summary.json) · [more](/llms.txt)";
+export function machineReadable(baseUrl: string): string {
+  const mount = mountPathOfUrl(baseUrl);
+  return `Machine-readable: [current.json](${mount}/api/status/current.json) · [summary.json](${mount}/api/status/summary.json) · [more](${mount}/llms.txt)`;
 }
 
 /** Attribution footer appended to every doc unless the page is white-labeled. */

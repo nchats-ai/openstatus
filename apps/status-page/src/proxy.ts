@@ -4,7 +4,12 @@ import { getPublicStatusPageRow } from "@openstatus/services/public-status-page"
 import { type NextRequest, NextResponse } from "next/server";
 
 import { auth } from "./lib/auth";
+import { findMountedPage } from "./lib/mounted-page";
 import { createProtectedCookieKey } from "./lib/protected";
+import {
+  applyMountedPage,
+  mountedStatusApiPath,
+} from "./lib/proxy/apply-mounted-page";
 import { applyPageLocaleOverride } from "./lib/proxy/apply-page-locale-override";
 import { applyPageSlugPrefix } from "./lib/proxy/apply-page-slug-prefix";
 import { composePageAction } from "./lib/proxy/compose-page-action";
@@ -66,13 +71,31 @@ export default async function proxy(req: NextRequest) {
     return unresolvedHostResponse();
   }
 
+  // A page under a path of this host (`status.acme.com/en`) comes before the
+  // host's own page read in that language.
+  const mountedPage =
+    initialRoute.type === "hostname" && initialRoute.localeExplicit
+      ? await findMountedPage(initialRoute.prefix, initialRoute.locale)
+      : null;
+  const mountedRoute = mountedPage
+    ? applyMountedPage(initialRoute, mountedPage)
+    : null;
+
+  // Like markdown below, the JSON route re-checks every gate itself.
+  const statusApiPath = mountedRoute && mountedStatusApiPath(mountedRoute);
+  if (statusApiPath) {
+    const rewriteUrl = url.clone();
+    rewriteUrl.pathname = statusApiPath;
+    return rewriteWithVary(rewriteUrl);
+  }
+
   // Markdown requests bypass the proxy's DB lookup and gate chain: the route is
   // reachable directly via `/api` anyway, so it re-validates every gate itself.
   // Short-circuiting before the gates avoids 307-redirecting a gated `.md` to
   // /login (it would never reach the route).
   if (wantsMarkdown) {
     const rewriteUrl = url.clone();
-    rewriteUrl.pathname = `/api/markdown${initialRoute.rewritePath}`;
+    rewriteUrl.pathname = `/api/markdown${(mountedRoute ?? initialRoute).rewritePath}`;
     const requestHeaders = new Headers(req.headers);
     requestHeaders.set("x-md-source", source ?? "header");
     return NextResponse.rewrite(rewriteUrl, {
@@ -80,19 +103,18 @@ export default async function proxy(req: NextRequest) {
     });
   }
 
-  const _page = await getPublicStatusPageRow({
-    input: { slug: initialRoute.prefix },
-  });
+  const _page =
+    mountedPage ??
+    (await getPublicStatusPageRow({ input: { slug: initialRoute.prefix } }));
 
   // No page for this host/slug — never fall through to the theme explorer.
   if (!_page) {
     return unresolvedHostResponse();
   }
 
-  const route = applyPageSlugPrefix(
-    applyPageLocaleOverride(initialRoute, _page),
-    _page,
-  );
+  const route =
+    mountedRoute ??
+    applyPageSlugPrefix(applyPageLocaleOverride(initialRoute, _page), _page);
 
   const clientIp = resolveClientIp(req.headers);
   const cookieKey = createProtectedCookieKey(_page.slug);

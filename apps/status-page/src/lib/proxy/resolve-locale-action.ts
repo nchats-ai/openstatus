@@ -17,6 +17,8 @@ export function resolveLocaleAction({
   page,
   requestUrl,
 }: Input): Action | null {
+  // a page under a path has one language, and no locale segment to correct
+  if (route.mountPath) return null;
   if (!page.locales || page.locales.length === 0) return null;
   if (page.locales.includes(route.locale)) return null;
 

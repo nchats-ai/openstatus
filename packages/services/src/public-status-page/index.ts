@@ -8,6 +8,7 @@ export {
 export { getPublicStatusPageLight } from "./get-light";
 export { getPublicMaintenance } from "./get-maintenance";
 export { getPublicStatusPageMonitor } from "./get-monitor";
+export { getPublicStatusPageOwner } from "./get-owner";
 export { getPublicStatusPageRow } from "./get-row";
 export { getPublicPageStatusInputs } from "./get-status-inputs";
 export { getPublicStatusReport } from "./get-report";
