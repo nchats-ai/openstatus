@@ -65,12 +65,18 @@ export async function sendEmailVerification(
   if (!subscription.email) {
     throw new Error("Email is required for email channel");
   }
+  if (!subscription.token) {
+    throw new Error("Token is required for email channel");
+  }
 
   const client = getEmailClient();
   await client.sendPageSubscription({
     to: subscription.email,
+    token: subscription.token,
     link: verifyUrl,
     page: subscription.pageName,
+    pageSlug: subscription.pageSlug,
+    customDomain: subscription.customDomain,
     locale: subscription.pageLocale,
   });
 }

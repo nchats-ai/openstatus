@@ -96,13 +96,28 @@ export function dashboardUrl(path = "") {
   return `${base.endsWith("/") ? base.slice(0, -1) : base}${path}`;
 }
 
-/** A status page's address: its own domain, else a subdomain of ours. */
-export function statusPageUrl(page: {
+type PageAddress = {
   pageSlug: string;
   customDomain?: string | null;
-}) {
-  const host =
+};
+
+/** A status page's address: its own domain, else a subdomain of ours. */
+export function statusPageUrl(page: PageAddress) {
+  const address =
     page.customDomain ||
     `${page.pageSlug}.${emailSetting("EMAIL_STATUS_PAGE_DOMAIN")}`;
-  return `https://${host}`;
+  return `https://${address}`;
+}
+
+/**
+ * The headers with which a mail service ends one subscription (RFC 8058). The
+ * status-page app answers the address at the root of the page's host, also for
+ * a page under a path of it.
+ */
+export function oneClickUnsubscribeHeaders(page: PageAddress, token: string) {
+  const [scheme, , host] = statusPageUrl(page).split("/");
+  return {
+    "List-Unsubscribe": `<${scheme}//${host}/api/unsubscribe/${token}>`,
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+  };
 }

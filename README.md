@@ -10,6 +10,9 @@ changes:
   written in Brazilian Portuguese when the page's default language is `pt`.
 - E-mails carry only the sender, names, addresses and links you configure
   (below).
+- Subscriber e-mails carry the one-click unsubscribe headers (RFC 8058). The
+  `status-page` image answers them at `POST /api/unsubscribe/<token>`, at the
+  root of the page's host.
 - The status page footer links to this repository.
 - An instance without an OpenPanel client ID sends no analytics, and the images
   are built without one.

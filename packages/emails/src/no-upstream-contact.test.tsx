@@ -225,7 +225,14 @@ describe("no upstream contact in any field of a send", () => {
     await client.sendSlackFeedback({ to });
     await client.sendSlackFeedbackBatched({ to: [to] });
     for (const locale of ["en", "pt"]) {
-      await client.sendPageSubscription({ to, page: "Acme", link, locale });
+      await client.sendPageSubscription({
+        to,
+        token: "t",
+        page: "Acme",
+        pageSlug: "acme",
+        link,
+        locale,
+      });
       await client.sendPageUpdate({
         ...update,
         locale,

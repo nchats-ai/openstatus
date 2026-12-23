@@ -12,6 +12,7 @@ export interface Emails {
   to: string[];
   from: string;
   reply_to?: string;
+  headers?: Record<string, string>;
 }
 
 export type EmailHtml = {

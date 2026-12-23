@@ -26,7 +26,7 @@ vi.mock("@openstatus/services/public-status-page", () => {
 
 vi.mock("@/lib/auth", () => ({ auth: async () => null }));
 
-const { default: proxy } = await import("./proxy");
+const { default: proxy, config } = await import("./proxy");
 
 function makePage(overrides: Partial<Row> & Pick<Row, "slug">): Row {
   return {
@@ -141,8 +141,17 @@ describe("a page under a path, beside the host's page", () => {
     "/en/api/auth/session",
     "/en/api/v2/summary.json",
     "/en/api/status/a/summary.json",
+    "/en/api/unsubscribe/tok",
   ])("%s reaches no API route", async (path) => {
     expect((await request(path)).rewrite).toBe(`/acme-en${path}`);
+  });
+
+  // mail services post to it without a session, whatever gate the page has
+  test("the proxy leaves one-click unsubscribe alone", () => {
+    const runsOn = (path: string) =>
+      config.matcher.some((pattern) => new RegExp(`^${pattern}$`).test(path));
+    expect(runsOn("/api/unsubscribe/tok")).toBe(false);
+    expect(runsOn("/unsubscribe/tok")).toBe(true);
   });
 
   test.each([

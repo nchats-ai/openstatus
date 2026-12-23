@@ -45,6 +45,7 @@ import {
 import {
   assertEmailSettings,
   logEmailSettingError,
+  oneClickUnsubscribeHeaders,
   statusPageUrl,
 } from "./settings";
 
@@ -282,6 +283,7 @@ export class EmailClient {
                 from: statusPageFrom(req.pageTitle),
                 subject: pageUpdateSubject(req),
                 to: subscriber.email,
+                headers: oneClickUnsubscribeHeaders(req, subscriber.token),
                 react: (
                   <PageUpdateEmail
                     {...req}
@@ -368,6 +370,7 @@ export class EmailClient {
           from: statusPageFrom(req.pageTitle),
           subject: pageUpdateSubject(req),
           to: subscriber.email,
+          headers: oneClickUnsubscribeHeaders(req, subscriber.token),
           react: (
             <PageUpdateEmail
               {...props}
@@ -454,7 +457,12 @@ export class EmailClient {
   }
 
   public async sendPageSubscription(
-    req: PageSubscriptionProps & { to: string },
+    req: PageSubscriptionProps & {
+      to: string;
+      token: string;
+      pageSlug: string;
+      customDomain?: string | null;
+    },
   ) {
     if (env.NODE_ENV === "development") {
       console.log(`Sending page subscription email to ${req.to}`);
@@ -467,6 +475,7 @@ export class EmailClient {
         from: statusPageFrom(req.page),
         subject: pageSubscriptionSubject(req.page, emailLanguage(req.locale)),
         to: req.to,
+        headers: oneClickUnsubscribeHeaders(req, req.token),
         html,
       });
 

@@ -20,7 +20,11 @@ export { monitorDeactivationEmail, monitorPausedEmail } from "./render";
 export { pageSubscriptionSubject } from "../emails/_components/copy";
 export { emailLanguage } from "../emails/_components/language";
 export { personalFrom, replyTo, statusPageFrom } from "./sender";
-export { statusPageUrl, unlessUnconfigured } from "./settings";
+export {
+  oneClickUnsubscribeHeaders,
+  statusPageUrl,
+  unlessUnconfigured,
+} from "./settings";
 export {
   cancelScheduledEmail,
   sendEmail,

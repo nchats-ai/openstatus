@@ -6,6 +6,7 @@ import { page, pageSubscriber } from "@openstatus/db/src/schema";
 import {
   PageSubscriptionEmail,
   emailLanguage,
+  oneClickUnsubscribeHeaders,
   pageSubscriptionSubject,
   sendEmail,
   statusPageFrom,
@@ -125,6 +126,10 @@ export function registerPostPageSubscriber(api: typeof pageSubscribersApi) {
       subject: pageSubscriptionSubject(
         _page.title,
         emailLanguage(_page.defaultLocale),
+      ),
+      headers: oneClickUnsubscribeHeaders(
+        { pageSlug: _page.slug, customDomain: _page.customDomain },
+        token,
       ),
     });
 

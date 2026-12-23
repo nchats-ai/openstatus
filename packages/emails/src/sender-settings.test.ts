@@ -42,7 +42,9 @@ function emailClient() {
 
 const subscription = {
   to: "visitor@example.com",
+  token: "t",
   page: "Acme",
+  pageSlug: "acme",
   link: "https://status.example.com/verify/t",
 };
 
