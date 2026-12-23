@@ -58,12 +58,12 @@ import {
   sendSubscriberVerification,
   subscribeEmailInWorkspace,
 } from "@openstatus/services/page-subscriber";
-import { withoutQueryParams } from "@openstatus/utils/src/query-error";
 import {
   THEME_KEYS,
   type ThemeKey,
   validateCustomTheme,
 } from "@openstatus/theme-store";
+import { withoutQueryParams } from "@openstatus/utils/src/query-error";
 
 import { rethrowPlanLimit, toConnectError, toServiceCtx } from "../../adapter";
 import { getRpcContext } from "../../interceptors";
