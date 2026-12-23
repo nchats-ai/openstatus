@@ -51,6 +51,7 @@ describe.each(Object.entries(emails))("%s e-mail", (_, email) => {
   test.each([
     ["https://status.acme.com", "https://status.acme.com"],
     ["https://acme.example.com", "https://acme.example.com"],
+    ["https://status.acme.com/EN", "https://status.acme.com/EN"],
     // routed by path: the slug is not a path a page lives under
     ["https://www.example.com/acme", "https://www.example.com"],
   ])("of %s keeps the header at %s", async (home, expected) => {

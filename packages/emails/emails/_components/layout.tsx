@@ -42,7 +42,8 @@ function pageHome(href: string) {
   try {
     const { origin, pathname } = new URL(href);
     const [, segment] = pathname.split("/");
-    const mounted = locales.some((locale) => locale === segment);
+    const name = segment?.toLowerCase();
+    const mounted = locales.some((locale) => locale === name);
     return mounted ? `${origin}/${segment}` : origin;
   } catch {
     return href;
