@@ -73,7 +73,8 @@ const content = vi.hoisted(() => {
     configuration: null,
     updatedAt: at,
     trackers: [{ type: "component", component }],
-    monitors: [monitor],
+    // the second has no page of its own
+    monitors: [monitor, { ...monitor, id: 4, public: false }],
     pageComponents: [component],
     pageComponentGroups: [],
     maintenances: [maintenance],
@@ -172,7 +173,7 @@ const { generateMetadata: overviewMetadata } =
 const { generateMetadata: eventsMetadata } =
   await import("@/app/(status-page)/[domain]/[locale]/(public)/events/(list)/layout");
 const { generateMetadata: monitorsMetadata } =
-  await import("@/app/(status-page)/[domain]/[locale]/(public)/monitors/layout");
+  await import("@/app/(status-page)/[domain]/[locale]/(public)/monitors/(list)/layout");
 const report =
   await import("@/app/(status-page)/[domain]/[locale]/(public)/events/(view)/report/[id]/layout");
 const maintenance =
@@ -260,14 +261,20 @@ describe("status JSON", () => {
 
 test("markdown is served at the page's address, not at the rewrite of it", async () => {
   state.pages = [HOST_PAGE];
-  const get = async (headers?: Record<string, string>) => {
+  const get = async (path: string[], headers?: Record<string, string>) => {
     const response = await getMarkdown(request("/.md", headers), {
-      params: Promise.resolve({ path: ["status.acme.com", "en"] }),
+      params: Promise.resolve({ path }),
     });
     return response.status;
   };
-  expect(await get({ "x-md-source": "url" })).toBe(200);
-  expect(await get()).toBe(404);
+  const byHost = ["status.acme.com", "en"];
+  expect(await get(byHost, { "x-md-source": "url" })).toBe(200);
+  expect(await get(byHost)).toBe(404);
+  // nor by its slug, unless the slug is all it has
+  expect(await get(["acme", "en"])).toBe(404);
+  expect(await get(["acme", "en", "events", "report", "7"])).toBe(404);
+  state.pages = [page("beta", "")];
+  expect(await get(["beta", "en"])).toBe(200);
 });
 
 const HOME = "/en/.md";
@@ -301,7 +308,7 @@ test.each([
   ],
 ])("%s keeps every link under the path", async (url, rest, expected) => {
   const path = ["acme-en", "en", ...rest];
-  const response = await getMarkdown(request(url), {
+  const response = await getMarkdown(request(url, { "x-md-source": "url" }), {
     params: Promise.resolve({ path }),
   });
   expect(response.status).toBe(200);

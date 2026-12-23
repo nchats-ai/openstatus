@@ -53,7 +53,7 @@ const { default: ManagePage } =
 const { default: MonitorPage } =
   await import("@/app/(status-page)/[domain]/[locale]/(public)/monitors/[id]/page");
 const { default: MonitorsPage } =
-  await import("@/app/(status-page)/[domain]/[locale]/(public)/monitors/page");
+  await import("@/app/(status-page)/[domain]/[locale]/(public)/monitors/(list)/page");
 const { default: UnsubscribePage } =
   await import("@/app/(status-page)/[domain]/[locale]/(public)/unsubscribe/[token]/page");
 const { default: VerifyPage } =

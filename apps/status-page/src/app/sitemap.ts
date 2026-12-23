@@ -57,11 +57,13 @@ async function pageEntries(
     { url: `${baseUrl}/events`, lastModified },
   ];
 
-  if (data.monitors.length > 0) {
+  // A monitor that is not public has no page of its own
+  const monitors = data.monitors.filter((monitor) => monitor.public);
+  if (monitors.length > 0) {
     entries.push({ url: `${baseUrl}/monitors`, lastModified });
   }
 
-  for (const monitor of data.monitors) {
+  for (const monitor of monitors) {
     entries.push({ url: `${baseUrl}/monitors/${monitor.id}`, lastModified });
   }
   for (const report of data.statusReports) {
