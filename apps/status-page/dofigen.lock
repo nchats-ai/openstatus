@@ -135,7 +135,7 @@ images:
           digest: sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
 resources:
   dofigen.yml:
-    hash: b437fe8dee3c2f2316613dddbd208efea26ed2981038fa3f94a92b5b11b7e63a
+    hash: db2cb5ce7039bcf3e52f023646537c597cace5f24ec9c43b77b6484b763f4001
     content: |
       builders:
         # Stage 1: collect every workspace manifest (package.json) into a tree that only
