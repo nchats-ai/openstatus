@@ -32,7 +32,8 @@ function NotFoundContent() {
 
   return (
     <ThemeProvider attribute="class" enableSystem disableTransitionOnChange>
-      <ErrorPanel>
+      {/* not translated, whatever the page's language */}
+      <ErrorPanel lang="en">
         <Stack gap="1">
           <Text as="p" tone="foreground" font="mono">
             404 Page not found
