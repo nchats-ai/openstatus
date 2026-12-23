@@ -58,6 +58,7 @@ import {
   sendSubscriberVerification,
   subscribeEmailInWorkspace,
 } from "@openstatus/services/page-subscriber";
+import { withoutQueryParams } from "@openstatus/utils/src/query-error";
 import {
   THEME_KEYS,
   type ThemeKey,
@@ -1187,7 +1188,10 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
       if (error instanceof ServiceError) {
         toConnectError(error);
       }
-      console.error("createPageSubscription failed:", error);
+      console.error(
+        "createPageSubscription failed:",
+        withoutQueryParams(error),
+      );
       throw subscriberCreateFailedError();
     }
 

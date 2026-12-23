@@ -55,7 +55,7 @@ export const sendEmail = async (
   if (error && error.name !== "invalid_idempotent_request") {
     if (opts.throwOnError) {
       throw new Error(
-        `Error sending email "${email.subject}": ${error.message}`,
+        `Error sending email "${email.subject}": ${sendErrorText(error)}`,
       );
     }
     console.error(
@@ -70,7 +70,12 @@ export const sendEmail = async (
 export const cancelScheduledEmail = async (id: string) => {
   if (!delivery.enabled()) return false;
   const { error } = await resend.emails.cancel(id);
-  if (error) console.error(`Error cancelling scheduled email ${id}:`, error);
+  if (error) {
+    console.error(
+      `Error cancelling scheduled email ${id}:`,
+      sendErrorText(error),
+    );
+  }
   return !error;
 };
 

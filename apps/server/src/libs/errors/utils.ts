@@ -7,6 +7,7 @@ import {
   codeToStatus,
   statusToCode,
 } from "@openstatus/error";
+import { withoutQueryParams } from "@openstatus/utils/src/query-error";
 // Props to Unkey: https://github.com/unkeyed/unkey/blob/main/apps/api/src/pkg/errors/http.ts
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
@@ -84,21 +85,22 @@ export function handleError(err: Error, c: Context): Response {
     );
   }
 
+  const safe = withoutQueryParams(err) as Error;
   logger.error("Request error", {
     error: {
-      name: err.name,
-      message: err.message,
-      stack: err.stack,
+      name: safe.name,
+      message: safe.message,
+      stack: safe.stack,
     },
     method: c.req.method,
     url: redactHeartbeatToken(c.req.url),
   });
-  c.get("sentry").captureException(err);
+  c.get("sentry").captureException(safe);
 
   return c.json<ErrorSchema>(
     {
       code: "INTERNAL_SERVER_ERROR",
-      message: err.message ?? "Something went wrong",
+      message: safe.message ?? "Something went wrong",
       docs: "https://www.openstatus.dev/docs/api-references/errors/code/INTERNAL_SERVER_ERROR",
       requestId: c.get("requestId"),
     },

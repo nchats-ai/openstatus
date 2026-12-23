@@ -1,6 +1,7 @@
 import { Code, ConnectError, type Interceptor } from "@connectrpc/connect";
 import { getLogger } from "@logtape/logtape";
 import type { ErrorCode } from "@openstatus/error";
+import { withoutQueryParams } from "@openstatus/utils/src/query-error";
 
 import { OpenStatusApiError } from "@/libs/errors";
 
@@ -75,11 +76,12 @@ export function errorInterceptor(): Interceptor {
       }
 
       // Unknown error - log and wrap as Internal
+      const safe = withoutQueryParams(error);
       logger.error("RPC unexpected error", {
         error: {
-          name: error instanceof Error ? error.name : "Unknown",
-          message: error instanceof Error ? error.message : String(error),
-          stack: error instanceof Error ? error.stack : undefined,
+          name: safe instanceof Error ? safe.name : "Unknown",
+          message: safe instanceof Error ? safe.message : String(safe),
+          stack: safe instanceof Error ? safe.stack : undefined,
         },
         requestId: rpcCtx?.requestId,
       });

@@ -1,5 +1,5 @@
 import type { LoggerInstance } from "@auth/core/types";
-import { withoutQueryParams } from "@openstatus/api/src/trpc-errors";
+import { withoutQueryParams } from "@openstatus/utils/src/query-error";
 // Import from next-auth, not @auth/core: guarantees the same class next-auth
 // throws, even if the catalog and next-auth pin different @auth/core versions.
 import { AuthError } from "next-auth";
@@ -10,7 +10,8 @@ import { AuthError } from "next-auth";
  * reach Sentry as a new issue via captureConsoleIntegration.
  */
 export const logger: Partial<LoggerInstance> = {
-  error(error) {
+  error(logged) {
+    const error = withoutQueryParams(logged) as Error;
     if (error instanceof AuthError && error.type === "UnknownAction") return;
 
     const name = error instanceof AuthError ? error.type : error.name;

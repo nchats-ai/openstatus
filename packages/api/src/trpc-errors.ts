@@ -1,4 +1,5 @@
 import type { ServiceErrorCode } from "@openstatus/services";
+import { withoutQueryParams } from "@openstatus/utils/src/query-error";
 import type { TRPCError } from "@trpc/server";
 
 /**
@@ -60,20 +61,6 @@ export function isExpectedServiceError(err: unknown): boolean {
 /** Sentry `beforeSend` guard: drop every expected client-side failure. */
 export function isExpectedError(err: unknown): boolean {
   return isExpectedTRPCError(err) || isExpectedServiceError(err);
-}
-
-/**
- * A failed query's message quotes its parameters, a reader's address among
- * them. For a log, take what the database said instead. Matched on the fields:
- * in an app's bundle the class is another one.
- */
-export function withoutQueryParams(error: unknown): unknown {
-  for (let e = error; e instanceof Error; e = e.cause) {
-    if ("query" in e && "params" in e) {
-      return e.cause ?? new Error("Database query failed");
-    }
-  }
-  return error;
 }
 
 /**
