@@ -7,6 +7,7 @@ import {
   toUnresolvedIncidents,
 } from "@/content/status-json";
 import { jsonError, respondWithPageJson } from "@/lib/http/page-json-response";
+import { MOUNT_PATH_HEADER } from "@/lib/proxy/apply-mounted-page";
 
 // trpc httpBatchLink needs Node, matching the markdown route.
 export const runtime = "nodejs";
@@ -24,6 +25,7 @@ export async function GET(
 
     return await respondWithPageJson(request, {
       pathSlug: slug,
+      namesMountedPage: request.headers.get(MOUNT_PATH_HEADER) === slug,
       render: (page, baseUrl) =>
         endpoint === "status"
           ? toStatus(page, baseUrl)

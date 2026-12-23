@@ -30,6 +30,8 @@ export async function GET(
 
     return await respondWithPageJson(request, {
       pathSlug: matched.slug,
+      // the proxy serves nothing at `/en/api/v2`, so this is its only address
+      namesMountedPage: true,
       render: (page, baseUrl) =>
         toStatuspageV2(matched.endpoint, page, baseUrl),
       publicHeaders: PUBLIC_HEADERS,

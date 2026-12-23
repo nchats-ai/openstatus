@@ -63,6 +63,9 @@ export async function GET(
     if (!target) return textResponse("Not Found", 404);
 
     const source = request.headers.get("x-md-source");
+    // The proxy's rewrite names a page by its host, which no slug looks like.
+    // Asked for directly, that would be a second address of the page.
+    if (!source && slug.includes(".")) return textResponse("Not Found", 404);
     const queryClient = getQueryClient();
     const url = new URL(request.url);
     const pw = url.searchParams.get("pw");

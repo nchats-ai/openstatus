@@ -71,6 +71,7 @@ async function request(path: string, headers: Record<string, string> = {}) {
   return {
     rewrite: to("x-middleware-rewrite"),
     redirect: to("location"),
+    mountPath: response.headers.get("x-middleware-request-x-mount-path"),
   };
 }
 
@@ -84,7 +85,17 @@ describe("a page under a path, beside the host's page", () => {
     ["/en/verify/tok", "/acme-en/en/verify/tok"],
     ["/en/feed/rss", "/acme-en/en/feed/rss"],
   ])("%s → %s", async (path, rewrite) => {
-    expect(await request(path)).toEqual({ rewrite, redirect: null });
+    expect(await request(path)).toMatchObject({ rewrite, redirect: null });
+  });
+
+  // a rewrite to a route the app does not have, which is a 404
+  test.each([
+    ["/status.acme.com", "/acme/pt/status.acme.com"],
+    ["/status.acme.com/en", "/acme/pt/status.acme.com/en"],
+    ["/Status.Acme.com/en/events", "/acme/pt/Status.Acme.com/en/events"],
+    ["/en/status.acme.com/en", "/acme-en/en/status.acme.com/en"],
+  ])("the host in the path %s is no second address", async (path, rewrite) => {
+    expect((await request(path)).rewrite).toBe(rewrite);
   });
 
   test("`/en` without such a page is the host's page in English", async () => {
@@ -118,9 +129,10 @@ describe("a page under a path, beside the host's page", () => {
     "components.json",
     "incidents.json",
   ])("status JSON %s", async (file) => {
-    expect((await request(`/en/api/status/${file}?pw=x`)).rewrite).toBe(
-      `/api/status/en/${file}?pw=x`,
-    );
+    expect(await request(`/en/api/status/${file}?pw=x`)).toMatchObject({
+      rewrite: `/api/status/en/${file}?pw=x`,
+      mountPath: "en",
+    });
   });
 
   test.each([

@@ -22,6 +22,13 @@ export function applyMountedPage(
 }
 
 /**
+ * Request header that marks the rewrite below. `/api` is out of the proxy's
+ * reach, so without it `/api/status/en/<file>` would be a second address of
+ * `/en/api/status/<file>`. It is no access check: both serve the same page.
+ */
+export const MOUNT_PATH_HEADER = "x-mount-path";
+
+/**
  * The status JSON of a page under a path: `/en/api/status/<file>` is served by
  * `/api/status/en/<file>`. Null for everything else, so nothing more under
  * `/en/api` becomes reachable.

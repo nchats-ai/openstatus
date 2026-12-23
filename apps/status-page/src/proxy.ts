@@ -8,6 +8,7 @@ import { findMountedPage } from "./lib/mounted-page";
 import { createProtectedCookieKey } from "./lib/protected";
 import {
   applyMountedPage,
+  MOUNT_PATH_HEADER,
   mountedStatusApiPath,
 } from "./lib/proxy/apply-mounted-page";
 import { applyPageLocaleOverride } from "./lib/proxy/apply-page-locale-override";
@@ -86,7 +87,11 @@ export default async function proxy(req: NextRequest) {
   if (statusApiPath) {
     const rewriteUrl = url.clone();
     rewriteUrl.pathname = statusApiPath;
-    return rewriteWithVary(rewriteUrl);
+    const requestHeaders = new Headers(req.headers);
+    requestHeaders.set(MOUNT_PATH_HEADER, initialRoute.locale);
+    return rewriteWithVary(rewriteUrl, {
+      request: { headers: requestHeaders },
+    });
   }
 
   // Markdown requests bypass the proxy's DB lookup and gate chain: the route is
