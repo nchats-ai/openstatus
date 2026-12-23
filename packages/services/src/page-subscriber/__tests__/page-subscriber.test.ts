@@ -1000,6 +1000,10 @@ describe("unsubscribeSubscriber", () => {
       return row?.unsubscribedAt === null;
     };
     expect(await active(ended.id)).toBe(false);
+    const reopened = await verifySelfSignupSubscriber({
+      input: { token: ended.token },
+    });
+    expect(reopened).toBeNull();
     for (const other of others) expect(await active(other.id)).toBe(true);
 
     // the address may come back, and its old link does not end that

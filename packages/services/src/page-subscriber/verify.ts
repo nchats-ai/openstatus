@@ -36,7 +36,7 @@ export type VerifyResult = {
 /**
  * Verify a self-signup subscription by its emailed token. Returns `null`
  * when the token doesn't resolve (or the optional `domain` doesn't
- * match) — callers map that to `NOT_FOUND`. Already-accepted rows
+ * match) or the subscription was ended — callers map that to `NOT_FOUND`. Already-accepted rows
  * short-circuit without re-emitting; first-time acceptance flips
  * `acceptedAt` and writes one `page_subscriber.update` audit row with
  * actor `subscriber:{id}`.
@@ -57,6 +57,10 @@ export async function verifySelfSignupSubscriber(args: {
   });
   if (!resolved) return null;
   const { row, pageData, components } = resolved;
+
+  // An ended subscription gets no e-mails, whether or not it was accepted
+  // before: its link is one that no longer resolves.
+  if (row.unsubscribedAt) return null;
 
   // Already accepted — surface the row without writing.
   if (row.acceptedAt) {
@@ -86,9 +90,8 @@ export async function verifySelfSignupSubscriber(args: {
     const updated = await tx
       .update(pageSubscriber)
       .set({ acceptedAt: new Date(), updatedAt: new Date() })
-      // Signup may rotate the token after the lookup above. A pending row that
-      // was unsubscribed is over: accepting it would confirm a subscription
-      // that gets no e-mails.
+      // Signup may rotate the token after the lookup above, or the row be
+      // unsubscribed.
       .where(
         and(
           eq(pageSubscriber.id, row.id),
