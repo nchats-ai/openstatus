@@ -82,10 +82,14 @@ describe("a one-click request", () => {
     unsubscribe.mockRejectedValue(new NotFoundError("page_subscriber"));
     const unknown = await call("POST", urlencoded);
     const malformed = await call("POST", { ...urlencoded, token: "nope" });
+    const lineEnd = await call("POST", {
+      ...urlencoded,
+      body: `${ONE_CLICK}\r\n`,
+    });
 
     expect(valid.status).toBe(200);
-    expect([again, unknown, malformed]).toEqual([valid, valid, valid]);
-    expect(unsubscribe).toHaveBeenCalledTimes(3);
+    expect([again, unknown, malformed, lineEnd]).toEqual(Array(4).fill(valid));
+    expect(unsubscribe).toHaveBeenCalledTimes(4);
     expect(logged()).toEqual([]);
   });
 

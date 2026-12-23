@@ -28,7 +28,8 @@ async function isOneClick(request: Request) {
     const form = await new Response(new Blob(chunks), {
       headers: { "Content-Type": request.headers.get("content-type") ?? "" },
     }).formData();
-    return form.get("List-Unsubscribe") === "One-Click";
+    // Trimmed, for a sender that ends the body with a line end
+    return form.get("List-Unsubscribe")?.toString().trim() === "One-Click";
   } catch {
     // cut off, malformed, or neither of the two form encodings
     return false;
