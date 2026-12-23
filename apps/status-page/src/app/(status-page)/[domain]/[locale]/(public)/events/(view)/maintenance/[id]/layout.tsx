@@ -14,7 +14,7 @@ export async function generateMetadata({
   if (Number.isNaN(numericId)) return {};
   return statusPageAlternatesMetadata({
     domain,
-    markdownPath: `/events/maintenance/${numericId}.md`,
+    path: `/events/maintenance/${numericId}`,
   });
 }
 
@@ -33,11 +33,15 @@ export default async function Layout({
   }
 
   const queryClient = getQueryClient();
-  await queryClient.prefetchQuery(
-    trpc.statusPage.getMaintenance.queryOptions({
-      id: numericId,
-      slug: domain,
-    }),
-  );
+  const maintenanceQuery = trpc.statusPage.getMaintenance.queryOptions({
+    id: numericId,
+    slug: domain,
+  });
+  await queryClient.prefetchQuery(maintenanceQuery);
+  // null: no such maintenance on this page. A failed query leaves undefined, and
+  // the browser asks again.
+  if (queryClient.getQueryData(maintenanceQuery.queryKey) === null) {
+    return notFound();
+  }
   return <HydrateClient>{children}</HydrateClient>;
 }

@@ -2,6 +2,8 @@ import type { Page } from "@openstatus/db/src/schema";
 import {
   getPublicStatusPageOwner,
   getPublicStatusPageRow,
+  listPublicStatusPagesByDomain,
+  type PublicStatusPageAtDomain,
 } from "@openstatus/services/public-status-page";
 
 import { locales } from "@/i18n/config";
@@ -27,9 +29,20 @@ export async function findMountedPage(
   return mounted;
 }
 
-export async function listMountedPages(host: string): Promise<Page[]> {
-  const pages = await Promise.all(
-    locales.map((locale) => findMountedPage(host, locale)),
-  );
-  return pages.filter((page) => page !== null);
+/** The page of a host, then those under its paths, by the same rule. */
+export async function listHostPages(
+  host: string,
+): Promise<PublicStatusPageAtDomain[]> {
+  const addresses = [host, ...locales.map((locale) => `${host}/${locale}`)];
+  const rows = await listPublicStatusPagesByDomain({
+    input: { customDomains: addresses },
+  });
+  const at = (address: string) =>
+    rows.find((row) => row.customDomain.toLowerCase() === address);
+
+  const pages = addresses.map(at).filter((page) => page !== undefined);
+  const owner = at(host);
+  return owner
+    ? pages.filter((page) => page.workspaceId === owner.workspaceId)
+    : pages;
 }

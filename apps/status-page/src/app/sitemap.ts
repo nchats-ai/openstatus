@@ -7,7 +7,7 @@ import { headers } from "next/headers";
 
 import { getBaseUrl } from "@/lib/base-url";
 import { stripHostPort } from "@/lib/domain";
-import { listMountedPages } from "@/lib/mounted-page";
+import { listHostPages } from "@/lib/mounted-page";
 import { resolveRoute } from "@/lib/resolve-route";
 import { getQueryClient, trpc } from "@/lib/trpc/server";
 
@@ -27,8 +27,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const row = await getPublicStatusPageIndexing({
     input: { slug: route.prefix },
   });
-  const mounted =
-    route.type === "hostname" ? await listMountedPages(route.prefix) : [];
+  const hostPages =
+    route.type === "hostname" ? await listHostPages(route.prefix) : [];
+  const mounted = hostPages.filter((page) => page.slug !== row?.slug);
   const entries = await Promise.all([row, ...mounted].map(pageEntries));
   return entries.flat();
 }

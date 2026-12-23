@@ -16,6 +16,10 @@ export { getPublicSubscriptionPage } from "./get-subscription-page";
 export { getPublicStatusPageUptime } from "./get-uptime";
 export { type PublicPageTree } from "./internal";
 export { isPublicStatusPagePasswordAuthorized } from "./is-password-authorized";
+export {
+  listPublicStatusPagesByDomain,
+  type PublicStatusPageAtDomain,
+} from "./list-by-domain";
 export { listPublicStatusPageMonitors } from "./list-monitors";
 export {
   InvalidPagePasswordError,
@@ -24,6 +28,7 @@ export {
 
 export {
   PublicEmailDomainInput,
+  PublicPageDomainsInput,
   PublicPageEntityInput,
   PublicPageInput,
   PublicPageUptimeInput,

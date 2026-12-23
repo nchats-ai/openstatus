@@ -1,19 +1,24 @@
 import type { Metadata } from "next";
 import type { SearchParams } from "nuqs/server";
 
+import { statusPageAlternatesMetadata } from "@/lib/alternates-metadata";
+
 import { Client } from "./client";
 import { embedSearchParamsCache } from "./search-params";
 
 export async function generateMetadata({
+  params,
   searchParams,
 }: {
+  params: Promise<{ domain: string }>;
   searchParams: Promise<SearchParams>;
 }): Promise<Metadata> {
   const { embed } = await embedSearchParamsCache.parse(searchParams);
   if (embed.mode) {
     return { robots: { index: false, follow: false } };
   }
-  return {};
+  const { domain } = await params;
+  return statusPageAlternatesMetadata({ domain, translated: true });
 }
 
 // NOTE: if we ever add a server component that reads embed state without

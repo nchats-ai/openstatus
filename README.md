@@ -33,6 +33,10 @@ which takes a host name only.
 - Status JSON (`/en/api/status/…`), markdown, feeds and e-mail links work under
   the path. The Statuspage-compatible API has no address under it:
   `/api/v2/en/summary.json` serves the page.
+- Pages of one host in different default languages declare each other as
+  translations (`hreflang`) on the overview, events and monitors routes, with
+  the host's own page as `x-default`. A page that is not public or not indexed
+  is left out.
 - The host's `sitemap.xml` lists both pages. `robots.txt` is per host and follows
   the page of `status.acme.com`: with no page there, it disallows everything.
 - Password and IP restriction keep visitors under the path. Sign-in by e-mail

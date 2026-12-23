@@ -9,6 +9,7 @@ type Row = {
   workspaceId: number;
   accessType: string;
   allowIndex: boolean;
+  defaultLocale: string;
 };
 
 const state = vi.hoisted(() => ({ pages: [] as Row[] }));
@@ -57,6 +58,7 @@ const content = vi.hoisted(() => {
     name: "API monitor",
     description: "",
     status: "success",
+    public: true,
     data: {},
   };
   const page = (row: Row) => ({
@@ -95,6 +97,14 @@ vi.mock("@openstatus/services/public-status-page", () => {
     getPublicStatusPageRow: get,
     getPublicStatusPageIndexing: get,
     getPublicStatusPageOwner: get,
+    listPublicStatusPagesByDomain: async ({
+      input,
+    }: {
+      input: { customDomains: string[] };
+    }) =>
+      state.pages.filter((page) =>
+        input.customDomains.includes(page.customDomain),
+      ),
   };
 });
 
@@ -106,9 +116,26 @@ vi.mock("next/headers", () => ({
 vi.mock("@/lib/auth", () => ({ auth: async () => null }));
 
 vi.mock("@/lib/trpc/server", () => {
+  type Query = { name: string; slug: string; id?: number };
   const procedure = (name: string) => ({
-    queryOptions: (input: { slug: string }) => ({ name, slug: input.slug }),
+    queryOptions: ({ slug, id }: { slug: string; id?: number }) => {
+      const query: Query = { name, slug, id };
+      return { ...query, queryKey: query };
+    },
   });
+  const read = ({ name, slug, id }: Query) => {
+    const row = find(slug);
+    if (!row) return null;
+    const details: Record<string, { id: number } | unknown[]> = {
+      getUptime: content.uptime,
+      getMonitor: content.monitor,
+      getReport: content.report,
+      getMaintenance: content.maintenance,
+    };
+    const detail = details[name];
+    if (!detail) return content.page(row);
+    return "id" in detail && detail.id !== id ? null : detail;
+  };
   const names = [
     "get",
     "getLight",
@@ -125,37 +152,48 @@ vi.mock("@/lib/trpc/server", () => {
       ),
     },
     getQueryClient: () => ({
-      fetchQuery: async ({ name, slug }: { name: string; slug: string }) => {
-        const row = find(slug);
-        if (!row) return null;
-        const details: Record<string, unknown> = {
-          getUptime: content.uptime,
-          getMonitor: content.monitor,
-          getReport: content.report,
-          getMaintenance: content.maintenance,
-        };
-        return details[name] ?? content.page(row);
-      },
+      fetchQuery: async (query: Query) => read(query),
+      prefetchQuery: async () => {},
+      getQueryData: (query: Query) => read(query),
     }),
+    HydrateClient: ({ children }: { children: unknown }) => children,
   };
 });
 
 const { GET: getStatus } = await import("@/app/api/status/[[...path]]/route");
+const { GET: getV2 } = await import("@/app/api/v2/[[...path]]/route");
 const { GET: getMarkdown } =
   await import("@/app/api/markdown/[[...path]]/route");
 const { GET: getFeed } =
   await import("@/app/(status-page)/[domain]/[locale]/(public)/feed/[type]/route");
 const { default: sitemap } = await import("@/app/sitemap");
+const { generateMetadata: overviewMetadata } =
+  await import("@/app/(status-page)/[domain]/[locale]/(public)/page");
+const { generateMetadata: eventsMetadata } =
+  await import("@/app/(status-page)/[domain]/[locale]/(public)/events/(list)/layout");
+const { generateMetadata: monitorsMetadata } =
+  await import("@/app/(status-page)/[domain]/[locale]/(public)/monitors/layout");
+const report =
+  await import("@/app/(status-page)/[domain]/[locale]/(public)/events/(view)/report/[id]/layout");
+const maintenance =
+  await import("@/app/(status-page)/[domain]/[locale]/(public)/events/(view)/maintenance/[id]/layout");
+const monitor =
+  await import("@/app/(status-page)/[domain]/[locale]/(public)/monitors/[id]/layout");
 
-const page = (slug: string, customDomain: string): Row => ({
+const page = (
+  slug: string,
+  customDomain: string,
+  defaultLocale = "en",
+): Row => ({
   slug,
   customDomain,
   workspaceId: 1,
   accessType: "public",
   allowIndex: true,
+  defaultLocale,
 });
 
-const HOST_PAGE = page("acme", "status.acme.com");
+const HOST_PAGE = page("acme", "status.acme.com", "pt");
 const EN_PAGE = page("acme-en", "status.acme.com/en");
 const BASE = "https://status.acme.com/en";
 
@@ -163,30 +201,73 @@ beforeEach(() => {
   state.pages = [HOST_PAGE, EN_PAGE];
 });
 
-const request = (path: string) =>
+const request = (path: string, headers: Record<string, string> = {}) =>
   new NextRequest(`https://status.acme.com${path}`, {
-    headers: { "x-forwarded-host": "status.acme.com" },
+    headers: { "x-forwarded-host": "status.acme.com", ...headers },
   });
 
 describe("status JSON", () => {
-  const call = async (path: string[]) => {
-    const response = await getStatus(request(`/api/status/${path.join("/")}`), {
-      params: Promise.resolve({ path }),
-    });
-    return (await response.json()).page;
+  const call = async (
+    path: string[],
+    { handler = getStatus, headers = {} }: CallOptions = {},
+  ) => {
+    const response = await handler(
+      request(`/api/status/${path.join("/")}`, headers),
+      { params: Promise.resolve({ path }) },
+    );
+    return { status: response.status, page: (await response.json()).page };
+  };
+  type CallOptions = {
+    handler?: typeof getStatus;
+    headers?: Record<string, string>;
   };
 
-  test("the path names the page under it", async () => {
-    expect(await call(["en", "summary.json"])).toMatchObject({
-      name: "acme-en",
-      url: BASE,
+  test("the proxy's rewrite names the page under the path", async () => {
+    const headers = { "x-mount-path": "en" };
+    expect(await call(["en", "summary.json"], { headers })).toMatchObject({
+      status: 200,
+      page: { name: "acme-en", url: BASE },
     });
   });
 
-  test("without a path, or with one no page has, the host's page", async () => {
-    expect((await call(["summary.json"])).name).toBe("acme");
-    expect((await call(["pt", "summary.json"])).name).toBe("acme");
+  test("without a path, the host's page", async () => {
+    expect((await call(["summary.json"])).page.name).toBe("acme");
   });
+
+  test.each(["en", "pt", "acme", "acme-en", "status.acme.com"])(
+    "asked for directly, /api/status/%s is no second address",
+    async (segment) => {
+      expect((await call([segment, "summary.json"])).status).toBe(404);
+    },
+  );
+
+  test("the Statuspage API names a page under a path, and no other", async () => {
+    const get = (segment: string) =>
+      call([segment, "summary.json"], { handler: getV2 });
+    expect((await get("en")).page.name).toBe("acme-en");
+    expect((await get("pt")).status).toBe(404);
+    expect((await get("status.acme.com")).status).toBe(404);
+  });
+
+  test("a page without a custom domain keeps its slug in the path", async () => {
+    state.pages = [page("beta", "")];
+    const headers = { "x-forwarded-host": "beta.openstatus.dev" };
+    expect((await call(["beta", "summary.json"], { headers })).status).toBe(
+      200,
+    );
+  });
+});
+
+test("markdown is served at the page's address, not at the rewrite of it", async () => {
+  state.pages = [HOST_PAGE];
+  const get = async (headers?: Record<string, string>) => {
+    const response = await getMarkdown(request("/.md", headers), {
+      params: Promise.resolve({ path: ["status.acme.com", "en"] }),
+    });
+    return response.status;
+  };
+  expect(await get({ "x-md-source": "url" })).toBe(200);
+  expect(await get()).toBe(404);
 });
 
 const HOME = "/en/.md";
@@ -248,6 +329,73 @@ test.each(["rss", "atom"])(
     expect(own.filter((url) => !url.startsWith(BASE))).toEqual([]);
   },
 );
+
+describe("what a screen says about its address", () => {
+  const ROOT = "https://status.acme.com";
+  const shared = [
+    [
+      "",
+      (domain: string) =>
+        overviewMetadata({
+          params: Promise.resolve({ domain }),
+          searchParams: Promise.resolve({}),
+        }),
+    ],
+    [
+      "/events",
+      (domain: string) =>
+        eventsMetadata({ params: Promise.resolve({ domain }) }),
+    ],
+    [
+      "/monitors",
+      (domain: string) =>
+        monitorsMetadata({ params: Promise.resolve({ domain }) }),
+    ],
+  ] as const;
+
+  test.each(shared)("%s names its translations", async (path, metadata) => {
+    const languages = {
+      pt: `${ROOT}${path}`,
+      en: `${BASE}${path}`,
+      "x-default": `${ROOT}${path}`,
+    };
+    expect((await metadata("acme")).alternates).toMatchObject({
+      canonical: `${ROOT}${path}`,
+      languages,
+    });
+    expect((await metadata("acme-en")).alternates).toMatchObject({
+      canonical: `${BASE}${path}`,
+      languages,
+    });
+  });
+
+  test.each(shared)("%s alone names none", async (path, metadata) => {
+    state.pages = [HOST_PAGE, page("beta", "", "fr")];
+    const alone = (await metadata("acme")).alternates;
+    expect(alone?.canonical).toBe(`${ROOT}${path}`);
+    expect(alone).not.toHaveProperty("languages");
+    expect((await metadata("beta")).alternates).not.toHaveProperty("languages");
+  });
+
+  test.each([
+    ["/events/report/7", report, "7"],
+    ["/events/maintenance/5", maintenance, "5"],
+    ["/monitors/3", monitor, "3"],
+  ])("%s belongs to one page", async (path, layout, id) => {
+    const params = Promise.resolve({ domain: "acme-en", id });
+    const { alternates } = await layout.generateMetadata({ params });
+    expect(alternates?.canonical).toBe(`${BASE}${path}`);
+    expect(alternates).not.toHaveProperty("languages");
+
+    expect(await layout.default({ children: null, params })).toBeDefined();
+    await expect(
+      layout.default({
+        children: null,
+        params: Promise.resolve({ domain: "acme-en", id: "999" }),
+      }),
+    ).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+});
 
 describe("sitemap", () => {
   const urls = async () => (await sitemap()).map((entry) => entry.url);
