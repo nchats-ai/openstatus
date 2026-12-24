@@ -35,6 +35,7 @@ import WebhookEndpointDisabledEmail, {
 } from "../emails/webhook-endpoint-disabled";
 import type { WebhookEndpointDisabledProps } from "../emails/webhook-endpoint-disabled";
 import { env } from "./env";
+import { sendErrorText } from "./send-error";
 import {
   accountFrom,
   alertsFrom,
@@ -45,6 +46,7 @@ import {
 import {
   assertEmailSettings,
   logEmailSettingError,
+  oneClickUnsubscribeHeaders,
   statusPageUrl,
 } from "./settings";
 
@@ -136,13 +138,13 @@ export class EmailClient {
       });
 
       if (!result.error) {
-        console.log(`Sent follow up email to ${req.to}`);
+        console.log("Sent follow up email");
         return;
       }
 
       throw result.error;
     } catch (err) {
-      console.error(`Error sending follow up email to ${req.to}: ${err}`);
+      console.error(`Error sending follow up email: ${sendErrorText(err)}`);
     }
   }
 
@@ -169,12 +171,12 @@ export class EmailClient {
       }
       //  Otherwise let's log the error and continue
       console.error(
-        `Error sending follow up email to ${req.to}: ${result.error}`,
+        `Error sending follow up email to ${req.to.length} recipients: ${sendErrorText(result.error)}`,
       );
       return;
     }
 
-    console.log(`Sent follow up emails to ${req.to}`);
+    console.log(`Sent follow up emails to ${req.to.length} recipients`);
   }
 
   public async sendSlackFeedback(req: { to: string }) {
@@ -194,13 +196,15 @@ export class EmailClient {
       });
 
       if (!result.error) {
-        console.log(`Sent slack feedback email to ${req.to}`);
+        console.log("Sent slack feedback email");
         return;
       }
 
       throw result.error;
     } catch (err) {
-      console.error(`Error sending slack feedback email to ${req.to}: ${err}`);
+      console.error(
+        `Error sending slack feedback email: ${sendErrorText(err)}`,
+      );
     }
   }
 
@@ -225,12 +229,12 @@ export class EmailClient {
         throw result.error;
       }
       console.error(
-        `Error sending slack feedback email to ${req.to}: ${result.error}`,
+        `Error sending slack feedback email to ${req.to.length} recipients: ${sendErrorText(result.error)}`,
       );
       return;
     }
 
-    console.log(`Sent slack feedback emails to ${req.to}`);
+    console.log(`Sent slack feedback emails to ${req.to.length} recipients`);
   }
 
   public async sendPageUpdate(
@@ -282,6 +286,7 @@ export class EmailClient {
                 from: statusPageFrom(req.pageTitle),
                 subject: pageUpdateSubject(req),
                 to: subscriber.email,
+                headers: oneClickUnsubscribeHeaders(req, subscriber.token),
                 react: (
                   <PageUpdateEmail
                     {...req}
@@ -294,12 +299,8 @@ export class EmailClient {
             }),
             batchKey ? { idempotencyKey: batchKey } : undefined,
           ),
-        catch: (_unknown) =>
-          new Error(
-            `Error sending page update batch to ${recipients.map(
-              (r) => r.email,
-            )}`,
-          ),
+        catch: (cause) =>
+          cause instanceof Error ? cause : new Error(String(cause)),
       }).pipe(
         Effect.andThen((result) =>
           result.error ? Effect.fail(result.error) : Effect.succeed(result),
@@ -310,7 +311,12 @@ export class EmailClient {
           while: isRetryableSendError,
         }),
       );
-      await Effect.runPromise(sendEmail).catch(console.error);
+      await Effect.runPromise(sendEmail).catch((error) =>
+        console.error(
+          `Error sending page update batch to ${recipients.length} recipients`,
+          sendErrorText(error),
+        ),
+      );
     }
 
     console.log(
@@ -368,6 +374,7 @@ export class EmailClient {
           from: statusPageFrom(req.pageTitle),
           subject: pageUpdateSubject(req),
           to: subscriber.email,
+          headers: oneClickUnsubscribeHeaders(req, subscriber.token),
           react: (
             <PageUpdateEmail
               {...props}
@@ -414,13 +421,13 @@ export class EmailClient {
       });
 
       if (!result.error) {
-        console.log(`Sent team invitation email to ${req.to}`);
+        console.log("Sent team invitation email");
         return;
       }
 
       throw result.error;
     } catch (err) {
-      console.error(`Error sending team invitation email to ${req.to}`, err);
+      console.error("Error sending team invitation email", sendErrorText(err));
     }
   }
 
@@ -442,19 +449,24 @@ export class EmailClient {
       });
 
       if (!result.error) {
-        console.log(`Sent monitor alert email to ${req.to}`);
+        console.log("Sent monitor alert email");
         return;
       }
 
       throw result.error;
     } catch (err) {
-      console.error(`Error sending monitor alert to ${req.to}`, err);
+      console.error("Error sending monitor alert", sendErrorText(err));
       throw err;
     }
   }
 
   public async sendPageSubscription(
-    req: PageSubscriptionProps & { to: string },
+    req: PageSubscriptionProps & {
+      to: string;
+      token: string;
+      pageSlug: string;
+      customDomain?: string | null;
+    },
   ) {
     if (env.NODE_ENV === "development") {
       console.log(`Sending page subscription email to ${req.to}`);
@@ -467,17 +479,18 @@ export class EmailClient {
         from: statusPageFrom(req.page),
         subject: pageSubscriptionSubject(req.page, emailLanguage(req.locale)),
         to: req.to,
+        headers: oneClickUnsubscribeHeaders(req, req.token),
         html,
       });
 
       if (!result.error) {
-        console.log(`Sent page subscription email to ${req.to}`);
+        console.log("Sent page subscription email");
         return;
       }
 
       throw result.error;
     } catch (err) {
-      console.error(`Error sending page subscription to ${req.to}`, err);
+      console.error("Error sending page subscription", sendErrorText(err));
     }
   }
 
@@ -500,13 +513,13 @@ export class EmailClient {
       });
 
       if (!result.error) {
-        console.log(`Sent status page magic link email to ${req.to}`);
+        console.log("Sent status page magic link email");
         return;
       }
 
       throw result.error;
     } catch (err) {
-      console.error(`Error sending status page magic link to ${req.to}`, err);
+      console.error("Error sending status page magic link", sendErrorText(err));
     }
   }
 
@@ -530,12 +543,12 @@ export class EmailClient {
 
     if (result.error) {
       console.error(
-        `Error sending dashboard magic link to ${req.to}`,
-        result.error,
+        "Error sending dashboard magic link",
+        sendErrorText(result.error),
       );
       throw result.error;
     }
-    console.log(`Sent dashboard magic link email to ${req.to}`);
+    console.log("Sent dashboard magic link email");
   }
 
   public async sendPrivateLocationAlert(
@@ -580,16 +593,18 @@ export class EmailClient {
             throw result.error;
           }
           console.error(
-            `Error sending private location alert to ${req.to}: ${result.error}`,
+            `Error sending private location alert to ${req.to.length} recipients: ${sendErrorText(result.error)}`,
           );
           return;
         }
       }
 
-      console.log(`Sent private location ${req.status} email to ${req.to}`);
+      console.log(
+        `Sent private location ${req.status} email to ${req.to.length} recipients`,
+      );
     } catch (err) {
       console.error(
-        `Error sending private location alert to ${req.to}: ${err}`,
+        `Error sending private location alert to ${req.to.length} recipients: ${sendErrorText(err)}`,
       );
     }
   }
@@ -633,6 +648,8 @@ export class EmailClient {
       if (result.error) throw result.error;
     }
 
-    console.log(`Sent webhook endpoint disabled email to ${req.to}`);
+    console.log(
+      `Sent webhook endpoint disabled email to ${req.to.length} recipients`,
+    );
   }
 }

@@ -63,6 +63,7 @@ import {
   type ThemeKey,
   validateCustomTheme,
 } from "@openstatus/theme-store";
+import { withoutQueryParams } from "@openstatus/utils/src/query-error";
 
 import { rethrowPlanLimit, toConnectError, toServiceCtx } from "../../adapter";
 import { getRpcContext } from "../../interceptors";
@@ -1187,7 +1188,10 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
       if (error instanceof ServiceError) {
         toConnectError(error);
       }
-      console.error("createPageSubscription failed:", error);
+      console.error(
+        "createPageSubscription failed:",
+        withoutQueryParams(error),
+      );
       throw subscriberCreateFailedError();
     }
 

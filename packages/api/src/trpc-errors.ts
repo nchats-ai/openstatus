@@ -1,4 +1,5 @@
 import type { ServiceErrorCode } from "@openstatus/services";
+import { withoutQueryParams } from "@openstatus/utils/src/query-error";
 import type { TRPCError } from "@trpc/server";
 
 /**
@@ -70,6 +71,6 @@ export function createTRPCOnError(label: string) {
   return ({ error }: { error: Pick<TRPCError, "code" | "message"> }) => {
     if (isExpectedTRPCErrorCode(error.code)) return;
     console.log(`Error in tRPC handler (${label})`);
-    console.error(error);
+    console.error(withoutQueryParams(error));
   };
 }

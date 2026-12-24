@@ -1,3 +1,4 @@
+import { splitPageAddress } from "./page-address";
 import {
   THEME_EXPLORER_PAGE_SLUG,
   isCanonicalThemeExplorerHost,
@@ -24,6 +25,12 @@ export function resolvePathnamePrefix({
   locale: string;
   defaultLocale: string;
 }): string {
+  // a page under a path: the path is the page, whatever the language
+  const address = splitPageAddress(customDomain);
+  if (address.path && hostname.toLowerCase() === address.host) {
+    return address.path;
+  }
+
   const hostnames = hostname.split(".");
   const isCustomDomain = customDomain ? hostname === customDomain : false;
 

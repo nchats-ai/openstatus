@@ -1,5 +1,6 @@
 "use server";
 
+import { withoutQueryParams } from "@openstatus/utils/src/query-error";
 import { TRPCClientError } from "@trpc/client";
 import { AuthError } from "next-auth";
 import { getExtracted } from "next-intl/server";
@@ -56,7 +57,11 @@ export async function signInWithResendAction(formData: FormData) {
     if (isRedirectError(e)) {
       return { success: true };
     }
-    console.error("[SignIn] Error:", e);
+    // the cause, an e-mail address in it, went through the auth logger already
+    console.error(
+      "[SignIn] Error:",
+      e instanceof AuthError ? e.type : withoutQueryParams(e),
+    );
     if (e instanceof AuthError) {
       return { success: false, error: e.type };
     }

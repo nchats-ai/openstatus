@@ -5,6 +5,12 @@ const slug = z.string().toLowerCase();
 export const PublicPageInput = z.object({ slug });
 export type PublicPageInput = z.infer<typeof PublicPageInput>;
 
+// "" is what a page without a custom domain stores
+export const PublicPageDomainsInput = z.object({
+  customDomains: z.array(z.string().min(1).toLowerCase()),
+});
+export type PublicPageDomainsInput = z.infer<typeof PublicPageDomainsInput>;
+
 export const PublicPageEntityInput = z.object({ slug, id: z.number() });
 export type PublicPageEntityInput = z.infer<typeof PublicPageEntityInput>;
 

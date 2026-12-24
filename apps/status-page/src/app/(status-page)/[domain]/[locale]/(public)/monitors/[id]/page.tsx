@@ -13,6 +13,7 @@ import { useParams } from "next/navigation";
 import { useQueryStates } from "nuqs";
 import { useMemo } from "react";
 
+import MonitorNotFound from "@/app/(status-page)/[domain]/[locale]/(public)/monitors/not-found";
 import { ButtonBack } from "@/components/common/button/back";
 import { ButtonCopyLink } from "@/components/common/button/copy-link";
 import {
@@ -28,7 +29,6 @@ import {
   ChartLineRegionsSkeleton,
 } from "@/components/content/chart/line-regions";
 import { PageToolbar } from "@/components/content/layout/page-shell";
-import { StatusBlankMonitors } from "@/components/content/status/blank";
 import { StatusContentStack } from "@/components/content/status/blocks";
 import {
   StatusChartContent,
@@ -222,14 +222,7 @@ export default function Page() {
       };
     }, [uptimeData, regionLatencyData, globalLatencyData, locale]);
 
-  if (!isLoading && !monitor) {
-    return (
-      <StatusBlankMonitors
-        title={t("Monitor not found")}
-        description={t("The monitor you are looking for does not exist.")}
-      />
-    );
-  }
+  if (!isLoading && !monitor) return <MonitorNotFound />;
 
   return (
     <Status>

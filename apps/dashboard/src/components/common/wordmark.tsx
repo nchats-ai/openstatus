@@ -1,5 +1,3 @@
-import Image from "next/image";
-
 import { cn } from "@/lib/utils";
 
 export function Wordmark({
@@ -23,13 +21,27 @@ export function Wordmark({
       {...props}
     >
       <span className="relative block" style={{ height: size, width: size }}>
-        <Image
-          src="https://openstatus.dev/icon.png"
-          alt="openstatus"
+        {/* the shape of `app/icon.svg`, in the colour of the chosen theme */}
+        <svg
+          viewBox="0 0 330 330"
           height={size}
           width={size}
-          className="border-border rounded-full border"
-        />
+          role="img"
+          aria-label="openstatus"
+          className="text-foreground"
+        >
+          <mask id="wordmark-slits">
+            <circle cx="165" cy="165" r="165" fill="#fff" />
+            <path d="M122 96h208v15H122zM0 219h208v15H0z" fill="#000" />
+          </mask>
+          <circle
+            cx="165"
+            cy="165"
+            r="165"
+            fill="currentColor"
+            mask="url(#wordmark-slits)"
+          />
+        </svg>
       </span>
       {showText ? (
         <span

@@ -475,6 +475,20 @@ describe("resolveRoute", () => {
       });
     });
 
+    test("the same path on the page's own host → segment kept, a 404", () => {
+      for (const urlHost of ["status.acme.com", "0.0.0.0:3000"]) {
+        const result = resolveRoute({
+          host: "status.acme.com",
+          urlHost,
+          pathname: "/status.acme.com/fr/events",
+        });
+        expect(result?.localeExplicit).toBe(false);
+        expect(result?.rewritePath).toBe(
+          "/status.acme.com/en/status.acme.com/fr/events",
+        );
+      }
+    });
+
     // Only the host is stripped: a first segment that merely matches the slug is
     // real path, e.g. a page whose slug is also a route name.
     test('slug "monitors" + /monitors/1 → segment kept', () => {

@@ -19,7 +19,7 @@ import {
   humanDuration,
   legend,
   machineReadable,
-  mdUrl,
+  mdUrlOn,
   navLine,
   relativeTime,
   reportStatusGlyph,
@@ -74,6 +74,7 @@ export function generateOverview(
   baseUrl: string,
   showUptime = true,
 ): string {
+  const mdUrl = mdUrlOn(baseUrl);
   const now = Date.now();
   const out: string[] = [];
 
@@ -265,7 +266,7 @@ export function generateOverview(
     }
   }
 
-  if (page.accessType === "public") out.push(machineReadable());
+  if (page.accessType === "public") out.push(machineReadable(baseUrl));
 
   return `${out.join("\n").trimEnd()}\n`;
 }
@@ -274,6 +275,7 @@ export function generateMonitorsList(
   page: OverviewPage,
   baseUrl: string,
 ): string {
+  const mdUrl = mdUrlOn(baseUrl);
   const out: string[] = [];
   out.push(
     frontmatter({
@@ -297,10 +299,11 @@ export function generateMonitorsList(
     )}\n`,
   );
 
-  if (page.monitors.length === 0) {
+  const monitors = page.monitors.filter((monitor) => monitor.public);
+  if (monitors.length === 0) {
     out.push("No public monitors.\n");
   } else {
-    const rows = page.monitors.map((m) => [
+    const rows = monitors.map((m) => [
       `${statusGlyph(m.status)} ${m.name}`,
       statusLabel(m.status),
       mdUrl(`monitors/${m.id}`),
@@ -316,6 +319,7 @@ export function generateEventsList(
   page: OverviewPage,
   baseUrl: string,
 ): string {
+  const mdUrl = mdUrlOn(baseUrl);
   const now = Date.now();
   const out: string[] = [];
   out.push(
@@ -490,6 +494,7 @@ export function generateReport(
   baseUrl: string,
   page?: PageFields,
 ): string {
+  const mdUrl = mdUrlOn(baseUrl);
   const now = Date.now();
   const updates = report.statusReportUpdates;
   const oldest = updates[updates.length - 1];
@@ -570,6 +575,7 @@ export function generateMaintenance(
   baseUrl: string,
   page?: PageFields,
 ): string {
+  const mdUrl = mdUrlOn(baseUrl);
   const out: string[] = [];
   out.push(
     frontmatter({
@@ -627,6 +633,7 @@ export function generateMonitor(
   baseUrl: string,
   page?: PageFields,
 ): string {
+  const mdUrl = mdUrlOn(baseUrl);
   const out: string[] = [];
   out.push(
     frontmatter({

@@ -17,6 +17,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@openstatus/locales": "workspace:*",
     "@openstatus/utils": "workspace:*",
     "@t3-oss/env-core": "catalog:",
     "effect": "catalog:",

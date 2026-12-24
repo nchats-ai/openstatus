@@ -14,6 +14,7 @@ import {
   ErrorPanelDescription,
 } from "@/components/content/layout/error-panel";
 import { ThemeProvider } from "@/components/themes/theme-provider";
+import { useLocaleHome } from "@/hooks/use-locale-home";
 
 export default function NotFound() {
   return (
@@ -27,10 +28,12 @@ export default function NotFound() {
 
 function NotFoundContent() {
   const router = useRouter();
+  const home = useLocaleHome();
 
   return (
     <ThemeProvider attribute="class" enableSystem disableTransitionOnChange>
-      <ErrorPanel>
+      {/* not translated, whatever the page's language */}
+      <ErrorPanel lang="en">
         <Stack gap="1">
           <Text as="p" tone="foreground" font="mono">
             404 Page not found
@@ -52,7 +55,7 @@ function NotFoundContent() {
             Go Back
           </ErrorPanelButton>
           <Button size="lg" asChild>
-            <Link variant="unstyled" href="/">
+            <Link variant="unstyled" href={home}>
               Home
             </Link>
           </Button>

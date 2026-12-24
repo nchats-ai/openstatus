@@ -1,5 +1,6 @@
 /** @jsxRuntime automatic @jsxImportSource react */
 
+import { locales } from "@openstatus/locales";
 import type * as React from "react";
 import {
   Body,
@@ -35,10 +36,15 @@ function serviceBrand(): Brand {
 }
 
 // Tokenized links (verify, magic link) are one-time: a mail scanner following
-// the header link would consume them, so the brand points at the page origin.
-function origin(href: string) {
+// the header link would consume them, so the brand points at the page itself:
+// its origin, and the path of a page that lives under one (`/en`).
+function pageHome(href: string) {
   try {
-    return new URL(href).origin;
+    const { origin, pathname } = new URL(href);
+    const [, segment] = pathname.split("/");
+    const name = segment?.toLowerCase();
+    const mounted = locales.some((locale) => locale === name);
+    return mounted ? `${origin}/${segment}` : origin;
   } catch {
     return href;
   }
@@ -55,7 +61,7 @@ export function statusPageBrand(
     (language === "pt-BR" && /^status\b/i.test(page));
   return {
     name: named ? page : subscriberCopy[language].brand(page),
-    href: origin(href),
+    href: pageHome(href),
     logo,
   } satisfies Brand;
 }

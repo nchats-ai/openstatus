@@ -3,6 +3,7 @@ import { render } from "react-email";
 import { Resend } from "resend";
 
 import { env } from "./env";
+import { sendErrorText } from "./send-error";
 
 export const resend = new Resend(env.RESEND_API_KEY);
 
@@ -12,6 +13,7 @@ export interface Emails {
   to: string[];
   from: string;
   reply_to?: string;
+  headers?: Record<string, string>;
 }
 
 export type EmailHtml = {
@@ -53,10 +55,13 @@ export const sendEmail = async (
   if (error && error.name !== "invalid_idempotent_request") {
     if (opts.throwOnError) {
       throw new Error(
-        `Error sending email "${email.subject}": ${error.message}`,
+        `Error sending email "${email.subject}": ${sendErrorText(error)}`,
       );
     }
-    console.error(`Error sending email "${email.subject}":`, error);
+    console.error(
+      `Error sending email "${email.subject}":`,
+      sendErrorText(error),
+    );
   }
   return data?.id;
 };
@@ -65,7 +70,12 @@ export const sendEmail = async (
 export const cancelScheduledEmail = async (id: string) => {
   if (!delivery.enabled()) return false;
   const { error } = await resend.emails.cancel(id);
-  if (error) console.error(`Error cancelling scheduled email ${id}:`, error);
+  if (error) {
+    console.error(
+      `Error cancelling scheduled email ${id}:`,
+      sendErrorText(error),
+    );
+  }
   return !error;
 };
 
@@ -82,7 +92,10 @@ export const sendBatchEmailHtml = async (
     opts.idempotencyKey ? { idempotencyKey: opts.idempotencyKey } : undefined,
   );
   if (error && error.name !== "invalid_idempotent_request") {
-    console.error(`Error sending batch of ${emails.length} emails:`, error);
+    console.error(
+      `Error sending batch of ${emails.length} emails:`,
+      sendErrorText(error),
+    );
   }
 };
 

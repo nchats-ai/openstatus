@@ -12,12 +12,15 @@ import {
   StatusBlankLink,
 } from "@/components/content/status/blank";
 import { StatusBlankResultTitle } from "@/components/content/status/blocks";
+import { usePathnamePrefix } from "@/hooks/use-pathname-prefix";
 import { useTRPC } from "@/lib/trpc/client";
 
 export default function VerifyPage() {
   const t = useExtracted();
   const trpc = useTRPC();
   const { token, domain } = useParams<{ token: string; domain: string }>();
+  const prefix = usePathnamePrefix();
+  const home = prefix ? `/${prefix}` : "";
   const verifyEmailMutation = useMutation(
     trpc.statusPage.verifyEmail.mutationOptions({}),
   );
@@ -51,7 +54,7 @@ export default function VerifyPage() {
         </StatusBlankResultTitle>
         <Stack direction="row" justify="center" gap="2">
           <StatusBlankLink
-            href="/"
+            href={home || "/"}
             disabled={
               verifyEmailMutation.isPending || !verifyEmailMutation.data
             }
@@ -60,7 +63,7 @@ export default function VerifyPage() {
           </StatusBlankLink>
           {verifyEmailMutation.isSuccess && (
             <StatusBlankLink
-              href={`/manage/${token}`}
+              href={`${home}/manage/${token}`}
               disabled={
                 verifyEmailMutation.isPending || !verifyEmailMutation.data
               }

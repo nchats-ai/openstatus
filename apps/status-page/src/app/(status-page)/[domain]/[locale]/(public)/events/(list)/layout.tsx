@@ -8,7 +8,11 @@ export async function generateMetadata({
   params: Promise<{ domain: string }>;
 }): Promise<Metadata> {
   const { domain } = await params;
-  return statusPageAlternatesMetadata({ domain, markdownPath: "/events.md" });
+  return statusPageAlternatesMetadata({
+    domain,
+    path: "/events",
+    translated: true,
+  });
 }
 
 export default function Layout({ children }: { children: React.ReactNode }) {

@@ -2,13 +2,12 @@
 
 import { Stack } from "@openstatus/ui/components/custom/stack";
 import { useQuery } from "@tanstack/react-query";
-import { useExtracted } from "next-intl";
 import { useParams } from "next/navigation";
 
+import MaintenanceNotFound from "@/app/(status-page)/[domain]/[locale]/(public)/events/(view)/maintenance/not-found";
 import { ButtonBack } from "@/components/common/button/back";
 import { ButtonCopyLink } from "@/components/common/button/copy-link";
 import { PageToolbar } from "@/components/content/layout/page-shell";
-import { StatusBlankEvents } from "@/components/content/status/blank";
 import {
   StatusEvent,
   StatusEventAffected,
@@ -22,7 +21,6 @@ import {
 import { useTRPC } from "@/lib/trpc/client";
 
 export default function MaintenancePage() {
-  const t = useExtracted();
   const trpc = useTRPC();
   const { id, domain } = useParams<{ id: string; domain: string }>();
   const { data: maintenance } = useQuery(
@@ -32,14 +30,7 @@ export default function MaintenancePage() {
     }),
   );
 
-  if (!maintenance) {
-    return (
-      <StatusBlankEvents
-        title={t("Maintenance not found")}
-        description={t("The maintenance you are looking for does not exist.")}
-      />
-    );
-  }
+  if (!maintenance) return <MaintenanceNotFound />;
 
   return (
     <Stack gap="4">

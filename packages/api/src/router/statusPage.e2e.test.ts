@@ -1023,6 +1023,7 @@ describe("statusPage.get monitors sorting", () => {
       monitorId: monitor1.id,
       name: monitor1.name,
       type: "monitor",
+      public: true,
       order: 0,
       groupId: null,
       groupOrder: null,
@@ -1047,6 +1048,7 @@ describe("statusPage.get monitors sorting", () => {
       monitorId: monitor2.id,
       name: monitor2.name,
       type: "monitor",
+      public: true,
       order: 1,
       groupId: group1Id,
       groupOrder: 1,
@@ -1071,6 +1073,7 @@ describe("statusPage.get monitors sorting", () => {
       monitorId: monitor3.id,
       name: monitor3.name,
       type: "monitor",
+      public: true,
       order: 3,
       groupId: group1Id,
       groupOrder: 2,
@@ -1095,6 +1098,7 @@ describe("statusPage.get monitors sorting", () => {
       monitorId: monitor4.id,
       name: monitor4.name,
       type: "monitor",
+      public: true,
       order: 4,
       groupId: null,
       groupOrder: null,
@@ -1119,6 +1123,7 @@ describe("statusPage.get monitors sorting", () => {
       monitorId: monitor5.id,
       name: monitor5.name,
       type: "monitor",
+      public: true,
       order: 5,
       groupId: group2Id,
       groupOrder: 1,
@@ -1143,6 +1148,7 @@ describe("statusPage.get monitors sorting", () => {
       monitorId: monitor6.id,
       name: monitor6.name,
       type: "monitor",
+      public: true,
       order: 6,
       groupId: group2Id,
       groupOrder: 0,
@@ -1323,6 +1329,7 @@ describe("statusPage.get gates incidents by barType (calendar manual mode)", () 
         type: "monitor",
         monitorId: barTypeMonitorId,
         name: "Bar Type Test Component",
+        public: true,
         order: 0,
       })
       .returning()
@@ -1812,6 +1819,7 @@ describe("statusPage never serializes excused outages", () => {
         type: "monitor",
         monitorId: excusedMonitorId,
         name: "Excused Outage Component",
+        public: true,
         order: 0,
       })
       .returning()
@@ -1897,6 +1905,7 @@ describe("statusPage on a page stored in runs mode", () => {
 });
 
 describe("statusPage visibility is per page", () => {
+  const monitorUrl = "https://visibility.example.com/health";
   const publicSlug = "e2e-visibility-public-page";
   const privateSlug = "e2e-visibility-private-page";
   let monitorId: number;
@@ -1921,13 +1930,16 @@ describe("statusPage visibility is per page", () => {
         workspaceId,
         name: "Per-page visibility monitor",
         periodicity: "1m",
-        url: "https://example.com",
+        url: monitorUrl,
         active: true,
         public: false,
       })
       .returning()
       .get();
     monitorId = m.id;
+    await db
+      .insert(monitorIncidentTable)
+      .values({ monitorId, workspaceId, startedAt: new Date() });
 
     for (const [slug, isPublic] of [
       [publicSlug, true],
@@ -1958,6 +1970,9 @@ describe("statusPage visibility is per page", () => {
 
   afterAll(async () => {
     await db.delete(page).where(eq(page.workspaceId, workspaceId));
+    await db
+      .delete(monitorIncidentTable)
+      .where(eq(monitorIncidentTable.monitorId, monitorId));
     await db.delete(monitor).where(eq(monitor.id, monitorId));
   });
 
@@ -1988,6 +2003,48 @@ describe("statusPage visibility is per page", () => {
     expect(list).toEqual([]);
 
     const page = await caller.statusPage.get({ slug: privateSlug });
-    expect(page?.monitors.find((m) => m.id === monitorId)?.public).toBe(false);
+    expect(page?.monitors).toEqual([]);
+  });
+
+  test("a private component shows its name and nothing of its monitor", async () => {
+    const caller = await createCaller();
+    const read = async (slug: string) => {
+      const page = await caller.statusPage.get({ slug });
+      const componentId = page?.pageComponents[0]?.id;
+      return [
+        page,
+        await caller.statusPage.getLight({ slug }),
+        await caller.statusPage.getUptime({
+          slug,
+          pageComponentIds: [String(componentId)],
+          barType: "manual",
+        }),
+      ].map((payload) => JSON.stringify(payload));
+    };
+
+    for (const payload of await read(privateSlug)) {
+      expect(payload).toContain('"name":"API"');
+      expect(payload).not.toContain(monitorUrl);
+      expect(payload).not.toContain("Per-page visibility monitor");
+    }
+    for (const payload of await read(publicSlug)) {
+      expect(payload).toContain(monitorUrl);
+    }
+  });
+
+  test("a private component keeps its status and events", async () => {
+    const caller = await createCaller();
+    const page = await caller.statusPage.get({
+      slug: privateSlug,
+      barType: "absolute",
+    });
+    expect(page?.incidents).toEqual([]);
+    expect(page?.pageComponents[0]?.monitor).toBeNull();
+    expect(page?.trackers).toMatchObject([
+      {
+        type: "component",
+        component: { status: "error", events: [{ type: "incident" }] },
+      },
+    ]);
   });
 });

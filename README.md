@@ -10,8 +10,48 @@ changes:
   written in Brazilian Portuguese when the page's default language is `pt`.
 - E-mails carry only the sender, names, addresses and links you configure
   (below).
+- Subscriber e-mails carry the one-click unsubscribe headers (RFC 8058). The
+  `status-page` image answers them at `POST /api/unsubscribe/<token>`, at the
+  root of the page's host.
 - The status page footer links to this repository.
+- An instance without an OpenPanel client ID sends no analytics, and the images
+  are built without one. The server and the workflows send their logs to Axiom
+  only with an `AXIOM_TOKEN`.
+- A status page can live under a path of another page's host
+  (`status.acme.com/en`, below).
 - The upstream GitHub workflows are replaced by one that builds four images.
+
+### A page under a path
+
+Store `status.acme.com/en` as a page's custom domain and that page is served at
+`https://status.acme.com/en`, beside the page of `status.acme.com`. The host's
+DNS and certificate cover both. Set it through the API (`UpdateStatusPage`,
+`custom_domain`): the dashboard form first registers the address with Vercel,
+which takes a host name only.
+
+- The path is one segment and one of the app's languages (`en`, `pt`, …). The
+  page under it is always shown in its own default language: give it that one
+  language, as the language switcher does not work under a path.
+  `status.acme.com/en` without such a page stays the host's page in English.
+- When the host has a page of its own, both must be in the same workspace. While
+  it has none, any workspace may take a path under it, and another one may later
+  take the host itself: create the host's own page first.
+- Status JSON (`/en/api/status/…`), markdown, feeds and e-mail links work under
+  the path. The Statuspage-compatible API has no address under it:
+  `/api/v2/en/summary.json` serves the page.
+- Pages of one host in different default languages declare each other as
+  translations (`hreflang`) on the overview, events and monitors routes, with
+  the host's own page as `x-default`. A page that is not public or not indexed
+  is left out.
+- The host's `sitemap.xml` lists both pages. `robots.txt` is per host and follows
+  the page of `status.acme.com`: with no page there, it disallows everything.
+- Password and IP restriction keep visitors under the path. Sign-in by e-mail
+  link is not supported there: it looks the page up by host name alone, so it
+  throws unless the host's page is itself limited to e-mail domains, and then
+  checks the domains of that page.
+- The Slack subscribe command finds a page by host name only.
+- API v1's subscribe route sends a link to the page by its slug, for any page
+  with a custom domain (upstream's behaviour).
 
 ### E-mail settings
 

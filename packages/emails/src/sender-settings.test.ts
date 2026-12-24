@@ -42,7 +42,9 @@ function emailClient() {
 
 const subscription = {
   to: "visitor@example.com",
+  token: "t",
   page: "Acme",
+  pageSlug: "acme",
   link: "https://status.example.com/verify/t",
 };
 
@@ -79,6 +81,12 @@ describe("e-mail settings", () => {
         customDomain: "status.acme.example.com",
       }),
     ).toBe("https://status.acme.example.com");
+    expect(
+      statusPageUrl({
+        pageSlug: "acme-en",
+        customDomain: "status.acme.example.com/en",
+      }),
+    ).toBe("https://status.acme.example.com/en");
   });
 
   test.each(names)("a missing %s is named by the start check", (name) => {

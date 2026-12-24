@@ -3,7 +3,12 @@ import { page } from "@openstatus/db/src/schema";
 import { createPage } from "@openstatus/db/src/test/factories";
 import { beforeAll, describe, expect, test } from "vitest";
 
-import { getPublicStatusPageIndexing, getPublicStatusPageRow } from "..";
+import {
+  getPublicStatusPageIndexing,
+  getPublicStatusPageOwner,
+  getPublicStatusPageRow,
+  listPublicStatusPagesByDomain,
+} from "..";
 import {
   createWorkspaceFixture,
   withTestTransaction,
@@ -68,6 +73,53 @@ describe("getPublicStatusPageRow", () => {
       expect(
         await getPublicStatusPageRow({ input: { slug: p.slug }, db: tx }),
       ).toBeNull();
+      // it still holds its address
+      expect(
+        await getPublicStatusPageOwner({ input: { slug: p.slug }, db: tx }),
+      ).toEqual({ workspaceId });
+      expect(
+        await getPublicStatusPageOwner({ input: { slug: "" }, db: tx }),
+      ).toBeNull();
+    });
+  });
+});
+
+describe("listPublicStatusPagesByDomain", () => {
+  test("finds each stored domain in any case, and never a slug", async () => {
+    await withTestTransaction(async (tx) => {
+      const suffix = Math.random().toString(36).slice(2, 8);
+      const host = `list-${suffix}.example.com`;
+      const root = await createPage(
+        workspaceId,
+        { customDomain: host, defaultLocale: "pt" },
+        tx,
+      );
+      const mounted = await createPage(
+        workspaceId,
+        { customDomain: `List-${suffix}.example.com/EN` },
+        tx,
+      );
+      const other = await createPage(workspaceId, {}, tx);
+      const rows = await listPublicStatusPagesByDomain({
+        input: {
+          customDomains: [host, `${host}/en`, `${host}/fr`, other.slug],
+        },
+        db: tx,
+      });
+      expect(rows).toHaveLength(2);
+      expect(rows).toEqual(
+        expect.arrayContaining([
+          {
+            slug: root.slug,
+            customDomain: host,
+            workspaceId,
+            accessType: "public",
+            allowIndex: true,
+            defaultLocale: "pt",
+          },
+          expect.objectContaining({ slug: mounted.slug, defaultLocale: "en" }),
+        ]),
+      );
     });
   });
 });

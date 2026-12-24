@@ -87,17 +87,20 @@ const loggerProvider = new LoggerProvider({
     [ATTR_SERVICE_NAME]: "openstatus-workflows",
     [ATTR_DEPLOYMENT_ENVIRONMENT_NAME]: env().NODE_ENV,
   }),
-  processors: [
-    new BatchLogRecordProcessor({
-      exporter: new OTLPLogExporter({
-        url: "https://eu-central-1.aws.edge.axiom.co/v1/logs",
-        headers: {
-          Authorization: `Bearer ${env().AXIOM_TOKEN}`,
-          "X-Axiom-Dataset": env().AXIOM_DATASET,
-        },
-      }),
-    }),
-  ],
+  // The request logs leave the instance only for an account of its own
+  processors: env().AXIOM_TOKEN
+    ? [
+        new BatchLogRecordProcessor({
+          exporter: new OTLPLogExporter({
+            url: "https://eu-central-1.aws.edge.axiom.co/v1/logs",
+            headers: {
+              Authorization: `Bearer ${env().AXIOM_TOKEN}`,
+              "X-Axiom-Dataset": env().AXIOM_DATASET,
+            },
+          }),
+        }),
+      ]
+    : [],
 });
 
 const defaultLogger = getOpenTelemetrySink({

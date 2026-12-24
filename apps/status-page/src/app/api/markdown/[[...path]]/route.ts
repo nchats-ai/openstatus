@@ -63,6 +63,12 @@ export async function GET(
     if (!target) return textResponse("Not Found", 404);
 
     const source = request.headers.get("x-md-source");
+    // The proxy's rewrite names a page by its host, which no slug looks like.
+    // Asked for directly, that would be a second address of the page.
+    if (!source && slug.includes(".")) return textResponse("Not Found", 404);
+    // The slug of a page with a domain of its own is one too.
+    const isSecondAddress = (page: { customDomain?: string | null }) =>
+      !source && Boolean(page.customDomain);
     const queryClient = getQueryClient();
     const url = new URL(request.url);
     const pw = url.searchParams.get("pw");
@@ -91,7 +97,9 @@ export async function GET(
         const page = await queryClient.fetchQuery(
           trpc.statusPage.get.queryOptions({ slug, pw }),
         );
-        if (!page) return textResponse("Not Found", 404);
+        if (!page || isSecondAddress(page)) {
+          return textResponse("Not Found", 404);
+        }
         const denied = await denyResponse(page);
         if (denied) return denied;
 
@@ -151,7 +159,9 @@ export async function GET(
         const light = await queryClient.fetchQuery(
           trpc.statusPage.getGate.queryOptions({ slug }),
         );
-        if (!light) return textResponse("Not Found", 404);
+        if (!light || isSecondAddress(light)) {
+          return textResponse("Not Found", 404);
+        }
         const denied = await denyResponse(light);
         if (denied) return denied;
 

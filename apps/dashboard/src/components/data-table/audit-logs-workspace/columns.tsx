@@ -20,23 +20,9 @@ import {
 } from "@/components/common/table-cell/actor";
 import { TableCellDate } from "@/components/common/table-cell/date";
 import { TableCellEmpty } from "@/components/common/table-cell/empty";
+import { avatarUrl, hashSeed } from "@/lib/avatar";
 
 type AuditLog = RouterOutputs["auditLog"]["list"]["items"][number];
-
-/**
- * djb2 — tiny deterministic string hash. Used to derive a stable avatar
- * seed from the user's email without shipping the email itself to
- * dicebear's URL. Not cryptographic (nothing about the avatar needs to
- * be secret), just non-leaking: the third-party service receives an
- * opaque slug, not a workspace member's address.
- */
-function hashEmailSeed(email: string): string {
-  let hash = 5381;
-  for (let i = 0; i < email.length; i++) {
-    hash = (hash * 33) ^ email.charCodeAt(i);
-  }
-  return (hash >>> 0).toString(36);
-}
 
 type Source = {
   icon: ComponentType<{ className?: string }>;
@@ -83,7 +69,7 @@ export const columns: ColumnDef<AuditLog>[] = [
         // leak workspace member PII to a third party on every
         // audit-log render. Hashing keeps the avatar stable per
         // user without exposing the address.
-        `https://api.dicebear.com/9.x/glass/svg?seed=${user.email ? hashEmailSeed(user.email) : user.id}`;
+        avatarUrl(user.email ? hashSeed(user.email).toString(36) : user.id);
       return (
         <TableCellActor>
           <TableCellActorAvatar

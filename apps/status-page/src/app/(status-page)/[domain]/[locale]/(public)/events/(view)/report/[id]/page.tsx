@@ -2,13 +2,12 @@
 
 import { Stack } from "@openstatus/ui/components/custom/stack";
 import { useQuery } from "@tanstack/react-query";
-import { useExtracted } from "next-intl";
 import { useParams } from "next/navigation";
 
+import ReportNotFound from "@/app/(status-page)/[domain]/[locale]/(public)/events/(view)/report/not-found";
 import { ButtonBack } from "@/components/common/button/back";
 import { ButtonCopyLink } from "@/components/common/button/copy-link";
 import { PageToolbar } from "@/components/content/layout/page-shell";
-import { StatusBlankEvents } from "@/components/content/status/blank";
 import { StatusEventTitleInline } from "@/components/content/status/blocks";
 import {
   StatusEvent,
@@ -24,21 +23,13 @@ import { updatesWithImpactChanges } from "@/lib/report-impacts";
 import { useTRPC } from "@/lib/trpc/client";
 
 export default function ReportPage() {
-  const t = useExtracted();
   const trpc = useTRPC();
   const { id, domain } = useParams<{ id: string; domain: string }>();
   const { data: report } = useQuery(
     trpc.statusPage.getReport.queryOptions({ id: Number(id), slug: domain }),
   );
 
-  if (!report) {
-    return (
-      <StatusBlankEvents
-        title={t("Report not found")}
-        description={t("The report you are looking for does not exist.")}
-      />
-    );
-  }
+  if (!report) return <ReportNotFound />;
 
   const updates = report.statusReportUpdates.sort(
     (a, b) => b.date.getTime() - a.date.getTime(),

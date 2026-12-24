@@ -34,9 +34,11 @@ function render({
     `- [Events](${baseUrl}/events.md): incident & maintenance history`,
   ];
 
-  if (data.monitors.length > 0) {
+  // A monitor that is not public has no page of its own
+  const monitors = data.monitors.filter((monitor) => monitor.public);
+  if (monitors.length > 0) {
     sections.push("", "## Monitors");
-    for (const monitor of data.monitors) {
+    for (const monitor of monitors) {
       sections.push(
         `- [${escapeLinkLabel(monitor.name)}](${baseUrl}/monitors/${monitor.id}.md)`,
       );

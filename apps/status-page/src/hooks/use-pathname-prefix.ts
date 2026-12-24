@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { defaultLocale as globalDefaultLocale } from "@/i18n/config";
+import { splitPageAddress } from "@/lib/page-address";
 import { resolvePathnamePrefix } from "@/lib/resolve-pathname-prefix";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -17,7 +18,7 @@ export function usePathnamePrefix() {
   });
   const locale = useLocale();
   const defaultLocale = page?.defaultLocale || globalDefaultLocale;
-  const [prefix, setPrefix] = useState("");
+  const [prefix, setPrefix] = useState<string>();
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -33,5 +34,7 @@ export function usePathnamePrefix() {
     }
   }, [page?.customDomain, locale, defaultLocale]);
 
-  return prefix;
+  // the server render has no hostname: a page under a path already needs it
+  // there, or its links would lead to the host's page
+  return prefix ?? splitPageAddress(page?.customDomain).path ?? "";
 }

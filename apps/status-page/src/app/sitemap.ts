@@ -1,9 +1,13 @@
-import { getPublicStatusPageIndexing } from "@openstatus/services/public-status-page";
+import {
+  getPublicStatusPageIndexing,
+  type PublicStatusPageIndexing,
+} from "@openstatus/services/public-status-page";
 import type { MetadataRoute } from "next";
 import { headers } from "next/headers";
 
 import { getBaseUrl } from "@/lib/base-url";
 import { stripHostPort } from "@/lib/domain";
+import { listHostPages } from "@/lib/mounted-page";
 import { resolveRoute } from "@/lib/resolve-route";
 import { getQueryClient, trpc } from "@/lib/trpc/server";
 
@@ -23,6 +27,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const row = await getPublicStatusPageIndexing({
     input: { slug: route.prefix },
   });
+  const hostPages =
+    route.type === "hostname" ? await listHostPages(route.prefix) : [];
+  const mounted = hostPages.filter((page) => page.slug !== row?.slug);
+  const entries = await Promise.all([row, ...mounted].map(pageEntries));
+  return entries.flat();
+}
+
+async function pageEntries(
+  row: PublicStatusPageIndexing | null,
+): Promise<MetadataRoute.Sitemap> {
   // Only public, indexable pages belong in a sitemap — gated content must not
   // be advertised to crawlers.
   if (!row || !row.allowIndex || row.accessType !== "public") return [];
@@ -43,11 +57,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/events`, lastModified },
   ];
 
-  if (data.monitors.length > 0) {
+  // A monitor that is not public has no page of its own
+  const monitors = data.monitors.filter((monitor) => monitor.public);
+  if (monitors.length > 0) {
     entries.push({ url: `${baseUrl}/monitors`, lastModified });
   }
 
-  for (const monitor of data.monitors) {
+  for (const monitor of monitors) {
     entries.push({ url: `${baseUrl}/monitors/${monitor.id}`, lastModified });
   }
   for (const report of data.statusReports) {

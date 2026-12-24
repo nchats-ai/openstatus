@@ -9,6 +9,7 @@ import {
 } from "@/components/content/form/telegram-connect";
 import type { FormValues } from "@/components/forms/notifications/form-telegram";
 import { useTelegramConnection } from "@/hooks/use-telegram-connection";
+import { isSelfHosted } from "@/lib/self-host";
 
 import { TelegramManualInput } from "./telegram-manual-input";
 import { TelegramQRConnection } from "./telegram-qr-connection";
@@ -37,7 +38,6 @@ export function TelegramConnectionFlow({
   } = useTelegramConnection({ form, mode });
 
   // Check build-time env var for deployment type
-  const isSelfHosted = process.env.NEXT_PUBLIC_SELF_HOST === "true";
   const redisAvailable = tokenData?.redisAvailable === true;
 
   // Biased loading behavior:

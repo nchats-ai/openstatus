@@ -1,6 +1,8 @@
 import type { Page } from "@openstatus/db/src/schema";
 import { isPasswordAuthorized } from "@openstatus/services/page-access";
 
+import { mountPathOf, splitPageAddress } from "@/lib/page-address";
+
 import { buildExternalPath } from "./build-external-path";
 import type { Action, ComposeInput } from "./types";
 
@@ -56,7 +58,7 @@ export function resolvePasswordAction({
   // Gate-in: wrong password and not already on /login → send to login
   if (!authorized && !isOnLogin) {
     if (needsCustomDomainRedirect) {
-      const leading = `/${page.customDomain}`;
+      const leading = `/${splitPageAddress(page.customDomain).host}`;
       const redirect = pathname.startsWith(leading)
         ? pathname.slice(leading.length)
         : pathname;
@@ -82,20 +84,18 @@ export function resolvePasswordAction({
     if (needsCustomDomainRedirect) {
       return {
         type: "redirect",
-        url: new URL(`https://${page.customDomain}${redirectParam ?? "/"}`),
+        // resolved against the host, so the redirect replaces the page's path
+        url: new URL(
+          redirectParam ?? (mountPathOf(page.customDomain) || "/"),
+          `https://${page.customDomain}`,
+        ),
         reason: "password-gate-out-custom-domain",
       };
     }
-    // Parentheses matter: without them, `redirectParam ?? route.type === "pathname"`
-    // binds first, making the ternary condition always truthy when `redirectParam`
-    // is a non-null string — so the redirect param would be ignored.
     return {
       type: "redirect",
       url: new URL(
-        `${origin}${
-          redirectParam ??
-          (route.type === "pathname" ? `/${route.prefix}` : "/")
-        }`,
+        `${origin}${redirectParam ?? (buildExternalPath(route, "") || "/")}`,
       ),
       reason: "password-gate-out",
     };

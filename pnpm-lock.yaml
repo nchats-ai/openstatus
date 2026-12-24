@@ -2080,6 +2080,9 @@ importers:
 
   packages/emails:
     dependencies:
+      '@openstatus/locales':
+        specifier: workspace:*
+        version: link:../locales
       '@openstatus/utils':
         specifier: workspace:*
         version: link:../utils

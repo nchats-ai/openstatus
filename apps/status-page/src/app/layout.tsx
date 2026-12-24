@@ -6,6 +6,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import LocalFont from "next/font/local";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 
+import { LocaleHtml } from "@/components/common/locale-html";
 import { TailwindIndicator } from "@/components/common/tailwind-indicator";
 import { TRPCReactProvider } from "@/lib/trpc/client";
 
@@ -62,7 +63,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <LocaleHtml suppressHydrationWarning>
       <body
         className={cn(
           geistSans.variable,
@@ -79,6 +80,6 @@ export default function RootLayout({
           </TRPCReactProvider>
         </NuqsAdapter>
       </body>
-    </html>
+    </LocaleHtml>
   );
 }

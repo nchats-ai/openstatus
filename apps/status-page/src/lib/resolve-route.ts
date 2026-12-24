@@ -2,6 +2,9 @@ import { type Locale, defaultLocale, locales } from "@/i18n/config";
 
 import { getValidSubdomain, stripHostPort } from "./domain";
 
+/** Where apps/web sends the requests of every custom domain. */
+const PROXY_ORIGIN_HOST = "www.stpg.dev";
+
 export type RouteType = "hostname" | "pathname";
 
 export interface ResolvedRoute {
@@ -12,6 +15,8 @@ export interface ResolvedRoute {
   localeExplicit: boolean;
   /** The internal path to rewrite to: /{prefix}/{locale}/{rest} */
   rewritePath: string;
+  /** Set by the proxy for a page under a path of its host: `en` of `acme.com/en`. */
+  mountPath?: Locale;
 }
 
 /**
@@ -77,8 +82,10 @@ export function resolveRoute({
     // apps/web proxies custom domains as `https://www.stpg.dev/{host}/{rest}`
     // and forwards the original host, so drop a leading segment that repeats
     // the prefix — keeping it duplicates the domain inside the rewrite path.
+    // Only there: on the page's own host it would be a second address for it.
     const hostSegment = stripHostPort(host ?? urlHost)?.toLowerCase();
     const segments =
+      stripHostPort(urlHost) === PROXY_ORIGIN_HOST &&
       pathnames[1]?.toLowerCase() === hostSegment
         ? pathnames.slice(1)
         : pathnames;

@@ -1,5 +1,6 @@
 import { AuthError } from "@auth/core/errors";
 import { EmailClient } from "@openstatus/emails";
+import { sendErrorText } from "@openstatus/emails/src/send-error";
 import { resolveClientIp } from "@openstatus/services/page-access";
 import type { Profile } from "next-auth";
 import type { OIDCConfig } from "next-auth/providers";
@@ -86,7 +87,10 @@ export const ResendProvider = Resend({
       // Self-hosted installs may run with a dummy Resend key: fall back to the
       // dashboard log, only now, so a working install never logs live tokens.
       if (process.env.SELF_HOST === "true") {
-        console.warn("magic link email not sent, use the printed link", cause);
+        console.warn(
+          "magic link email not sent, use the printed link",
+          sendErrorText(cause),
+        );
         console.log(`>>> Magic Link: ${params.url}`);
         return;
       }

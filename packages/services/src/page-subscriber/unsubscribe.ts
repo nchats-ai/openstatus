@@ -1,4 +1,4 @@
-import { eq } from "@openstatus/db";
+import { and, eq, isNull } from "@openstatus/db";
 import {
   pageSubscriber,
   selectPageSubscriberSchema,
@@ -46,11 +46,18 @@ export async function unsubscribeSubscriber(args: {
     const updated = await tx
       .update(pageSubscriber)
       .set({ unsubscribedAt: new Date(), updatedAt: new Date() })
-      .where(eq(pageSubscriber.id, row.id))
+      .where(
+        and(
+          eq(pageSubscriber.id, row.id),
+          eq(pageSubscriber.token, input.token),
+          isNull(pageSubscriber.unsubscribedAt),
+        ),
+      )
       .returning()
       .get();
-    // deleted since the lookup above
-    if (!updated) throw new NotFoundError("page_subscriber");
+    // Since the lookup above: ended by another call, deleted, or given a new
+    // token. Nothing of this token's is left to end.
+    if (!updated) return;
     const after = selectPageSubscriberSchema.parse(updated);
 
     const auditCtx: ServiceContext = {

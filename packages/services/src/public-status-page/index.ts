@@ -8,6 +8,7 @@ export {
 export { getPublicStatusPageLight } from "./get-light";
 export { getPublicMaintenance } from "./get-maintenance";
 export { getPublicStatusPageMonitor } from "./get-monitor";
+export { getPublicStatusPageOwner } from "./get-owner";
 export { getPublicStatusPageRow } from "./get-row";
 export { getPublicPageStatusInputs } from "./get-status-inputs";
 export { getPublicStatusReport } from "./get-report";
@@ -15,6 +16,10 @@ export { getPublicSubscriptionPage } from "./get-subscription-page";
 export { getPublicStatusPageUptime } from "./get-uptime";
 export { type PublicPageTree } from "./internal";
 export { isPublicStatusPagePasswordAuthorized } from "./is-password-authorized";
+export {
+  listPublicStatusPagesByDomain,
+  type PublicStatusPageAtDomain,
+} from "./list-by-domain";
 export { listPublicStatusPageMonitors } from "./list-monitors";
 export {
   InvalidPagePasswordError,
@@ -23,6 +28,7 @@ export {
 
 export {
   PublicEmailDomainInput,
+  PublicPageDomainsInput,
   PublicPageEntityInput,
   PublicPageInput,
   PublicPageUptimeInput,

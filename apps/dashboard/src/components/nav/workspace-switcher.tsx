@@ -30,6 +30,7 @@ import {
   SidebarNavButton,
   SidebarWorkspaceAvatar,
 } from "@/components/content/nav/sidebar-nav";
+import { avatarUrl } from "@/lib/avatar";
 import { TRIAL_BANNER_DAYS } from "@/lib/trial";
 import { useTRPC } from "@/lib/trpc/client";
 import { switchWorkspace } from "@/lib/workspace-cookie";
@@ -56,9 +57,7 @@ export function WorkspaceSwitcher({ side, framed }: WorkspaceSwitcherProps) {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <SidebarNavButton look="workspace" framed={framed}>
-              <SidebarWorkspaceAvatar
-                src={`https://api.dicebear.com/9.x/glass/svg?seed=${workspace.slug}`}
-              />
+              <SidebarWorkspaceAvatar src={avatarUrl(workspace.slug)} />
               <SidebarIdentity>
                 <Text as="div" truncate weight="medium">
                   {workspace.name || "Untitled workspace"}

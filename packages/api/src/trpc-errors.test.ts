@@ -1,3 +1,5 @@
+import { inspect } from "node:util";
+
 import {
   ConflictError,
   ForbiddenError,
@@ -9,7 +11,7 @@ import {
   ValidationError,
 } from "@openstatus/services";
 import { TRPCError } from "@trpc/server";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import {
   EXPECTED_TRPC_CODES,
@@ -151,5 +153,26 @@ describe("createTRPCOnError", () => {
     );
     expect(counts.error).toBe(1);
     expect(counts.log).toBe(1);
+  });
+
+  test("logs a failed query without its parameters", () => {
+    const query = Object.assign(
+      new Error("Failed query: insert … params: reader@example.com", {
+        cause: new Error("SQLITE_BUSY: database is locked"),
+      }),
+      { query: "insert …", params: ["reader@example.com"] },
+    );
+    const error = new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: query.message,
+      cause: query,
+    });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    createTRPCOnError("lambda")({ error });
+    const lines = inspect(logged.mock.calls, { depth: null });
+    logged.mockRestore();
+
+    expect(lines).toContain("SQLITE_BUSY");
+    expect(lines).not.toContain("reader@example.com");
   });
 });

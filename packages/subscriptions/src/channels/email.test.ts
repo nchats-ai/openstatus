@@ -102,8 +102,19 @@ describe("sendEmailVerification", () => {
     ).rejects.toThrow("Email is required");
   });
 
+  test("throws when subscription has no token", async () => {
+    const sub = makeSub({ token: undefined });
+    await expect(
+      sendEmailVerification(sub, "https://example.com/verify/token"),
+    ).rejects.toThrow("Token is required");
+  });
+
   test("calls sendPageSubscription with the correct arguments", async () => {
-    const sub = makeSub({ email: "user@example.com", pageName: "My Page" });
+    const sub = makeSub({
+      email: "user@example.com",
+      pageName: "My Page",
+      customDomain: "status.acme.com/en",
+    });
     await sendEmailVerification(sub, "https://example.com/verify/abc");
 
     expect(sendPageSubscriptionMock).toHaveBeenCalledTimes(1);
@@ -111,6 +122,10 @@ describe("sendEmailVerification", () => {
     expect(args.to).toBe("user@example.com");
     expect(args.link).toBe("https://example.com/verify/abc");
     expect(args.page).toBe("My Page");
+    // what the one-click unsubscribe address is built from
+    expect(args.token).toBe("token-123");
+    expect(args.pageSlug).toBe("test");
+    expect(args.customDomain).toBe("status.acme.com/en");
   });
 });
 
