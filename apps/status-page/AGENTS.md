@@ -43,6 +43,21 @@ Impact labels are coloured text only, no dots or chevrons. Their hover
 affordance is a dashed muted underline, never one tinted with the impact
 colour.
 
+## The public board
+
+The pages a visitor reads (`src/components/content/board/`) follow their own
+drawing. The Theming rules above and the look in `docs/DESIGN.md` (square
+corners, no pills, shared tokens, theme colours) do not apply to them.
+
+- Colours, fonts and radii live in `board/board.css`, as `--sp-*` tokens for
+  light and `.dark`. Add a token there; do not write a colour into a rule.
+- A page theme does not recolour the board, so the tokens are prefixed to keep
+  a theme's own variables apart.
+- These general rules still bind it: hover only inside `@media (hover: hover)`,
+  with an `:active` state for touch; 16px inputs and 44px targets on touch;
+  4.5:1 contrast for text and 3:1 for icons, focus rings and meaningful borders,
+  in both modes; a visible `:focus-visible` ring; a `data-slot` on each part.
+
 ## Theme explorer
 
 `/` renders the theme explorer, which is also where a request resolving to no

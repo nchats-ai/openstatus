@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from "@openstatus/db";
+import { and, desc, eq, inArray, isNull } from "@openstatus/db";
 import {
   page,
   pageComponent,
@@ -6,6 +6,7 @@ import {
   pageSubscriberToPageComponent,
   selectPageSubscriberSchema,
 } from "@openstatus/db/src/schema";
+import { VERIFICATION_LINK_MS } from "@openstatus/subscriptions/email-settings";
 
 import { emitAudit } from "../audit";
 import {
@@ -23,8 +24,14 @@ import {
 import { type PageVisitor, requirePageAccess } from "../page-access";
 import { assertSubscribersAllowed, parseWorkspaceForContext } from "./internal";
 import { UpsertSelfSignupSubscriberInput } from "./schemas";
+import { isSignUpLapsed, sentWithinResendInterval } from "./verification-link";
 
-const VERIFICATION_EXPIRY_MS = 7 * 24 * 60 * 60 * 1000;
+/** A pending row's link as it was before a request wrote over it. */
+export type EarlierLink = {
+  token: string | null;
+  expiresAt: Date | null;
+  componentIds: number[];
+};
 
 export type UpsertSelfSignupResult = {
   id: number;
@@ -37,9 +44,17 @@ export type UpsertSelfSignupResult = {
   channelType: "email" | "webhook" | "slack";
   email: string;
   token: string | null;
+  /** When the address was first asked for, as the row holds it after this call. */
+  createdAt: Date | null;
+  /** The expiry of the last send, as the row holds it after this call. */
+  expiresAt: Date | null;
+  /** What this call wrote over; none for a row that is new or started anew. */
+  earlier?: EarlierLink;
   acceptedAt: Date | null;
   unsubscribedAt?: Date | null;
   componentIds: number[];
+  /** False when nothing was written and no confirmation link is to be sent. */
+  sendLink: boolean;
 };
 
 /**
@@ -55,7 +70,15 @@ export type UpsertSelfSignupResult = {
  *                                  `metadata: { componentIds: merged }`
  *                                  (otherwise diffTopLevel would skip a
  *                                  components-only change)
+ *   - pending row past its
+ *     lifetime, started anew    → the same, with the services asked for now
+ *                                  and `metadata: { restarted: true }` (the
+ *                                  diff leaves `createdAt` out)
  *   - already verified row      → no audit (no-op return)
+ *   - visitor, unconfirmed row sent
+ *     a link within the resend
+ *     interval,
+ *     ended since or not         → no audit (no-op return)
  */
 // Token-addressed self-service by an anonymous visitor: the audit actor is
 // `subscriber`, for which `requireScope` is a documented no-op.
@@ -109,53 +132,85 @@ export async function upsertSelfSignupSubscriber(args: {
       }
     }
 
+    const sameAddress = and(
+      eq(pageSubscriber.email, emailLower),
+      eq(pageSubscriber.pageId, input.pageId),
+      eq(pageSubscriber.channelType, "email"),
+    );
     const existing = await tx.query.pageSubscriber.findFirst({
-      where: and(
-        eq(pageSubscriber.email, emailLower),
-        eq(pageSubscriber.pageId, input.pageId),
-        eq(pageSubscriber.channelType, "email"),
-        isNull(pageSubscriber.unsubscribedAt),
-      ),
+      where: and(sameAddress, isNull(pageSubscriber.unsubscribedAt)),
       with: { components: true },
     });
+    const lastEnded =
+      args.visitor && !existing
+        ? await tx.query.pageSubscriber.findFirst({
+            where: sameAddress,
+            orderBy: desc(pageSubscriber.id),
+            with: { components: true },
+          })
+        : undefined;
+    const latest = existing ?? lastEnded;
 
-    if (existing?.acceptedAt) {
-      // Already verified — return as-is. Caller decides whether to surface
-      // "already subscribed" to the visitor; no durable change here, no audit.
+    // Ending a sign-up that was never confirmed does not give the address
+    // another e-mail sooner. A workspace credential may widen and renew a
+    // pending row at any time, but the e-mail service sends an identical
+    // message only once in 24 hours.
+    const heldBack =
+      !!args.visitor &&
+      !latest?.acceptedAt &&
+      sentWithinResendInterval(latest?.expiresAt);
+
+    if (latest && (existing?.acceptedAt || heldBack)) {
       return {
-        id: existing.id,
-        pageId: existing.pageId,
+        id: latest.id,
+        pageId: latest.pageId,
         pageName: pageData.title,
         pageSlug: pageData.slug,
         customDomain: pageData.customDomain,
         pageLocale: pageData.defaultLocale,
-        channelType: existing.channelType,
-        email: existing.email ?? emailLower,
-        token: existing.token,
-        acceptedAt: existing.acceptedAt,
-        componentIds: existing.components.map((c) => c.pageComponentId),
+        channelType: latest.channelType,
+        email: latest.email ?? emailLower,
+        token: latest.token,
+        createdAt: latest.createdAt,
+        expiresAt: latest.expiresAt,
+        acceptedAt: latest.acceptedAt,
+        unsubscribedAt: latest.unsubscribedAt,
+        componentIds: latest.components.map((c) => c.pageComponentId),
+        sendLink: false,
       };
     }
 
     if (existing) {
-      // Pending row — merge components, refresh expiry.
+      // Pending row — merge components, refresh expiry. One past its lifetime
+      // starts anew, as a first request for what is asked for now.
+      const now = Date.now();
+      const restarts = isSignUpLapsed(existing.createdAt, now);
       const currentIds = existing.components.map((c) => c.pageComponentId);
       // Empty scope means the entire page, so it absorbs component scopes.
       const mergedIds =
         currentIds.length === 0 || componentIds.length === 0
           ? []
           : [...new Set([...currentIds, ...componentIds])];
-      const newIds = mergedIds.filter((id) => !currentIds.includes(id));
-      const scopeChanged =
-        mergedIds.length !== currentIds.length || newIds.length > 0;
+      const nextIds = restarts ? componentIds : mergedIds;
+      const newIds = nextIds.filter((id) => !currentIds.includes(id));
+      const droppedIds = currentIds.filter((id) => !nextIds.includes(id));
+      const scopeChanged = newIds.length > 0 || droppedIds.length > 0;
       // A link issued for the previous scope must not authorize wider coverage.
-      const token = scopeChanged ? crypto.randomUUID() : existing.token;
+      const token =
+        restarts || scopeChanged ? crypto.randomUUID() : existing.token;
+      const createdAt = restarts ? new Date(now) : existing.createdAt;
 
-      if (currentIds.length > 0 && mergedIds.length === 0) {
+      if (droppedIds.length > 0) {
         await tx
           .delete(pageSubscriberToPageComponent)
           .where(
-            eq(pageSubscriberToPageComponent.pageSubscriberId, existing.id),
+            and(
+              eq(pageSubscriberToPageComponent.pageSubscriberId, existing.id),
+              inArray(
+                pageSubscriberToPageComponent.pageComponentId,
+                droppedIds,
+              ),
+            ),
           )
           .run();
       }
@@ -173,11 +228,16 @@ export async function upsertSelfSignupSubscriber(args: {
           .run();
       }
 
-      const newExpiresAt = new Date(Date.now() + VERIFICATION_EXPIRY_MS);
+      const newExpiresAt = new Date(now + VERIFICATION_LINK_MS);
       const beforeRow = selectPageSubscriberSchema.parse(existing);
       const updatedRow = await tx
         .update(pageSubscriber)
-        .set({ token, expiresAt: newExpiresAt, updatedAt: new Date() })
+        .set({
+          token,
+          createdAt,
+          expiresAt: newExpiresAt,
+          updatedAt: new Date(now),
+        })
         .where(eq(pageSubscriber.id, existing.id))
         .returning()
         .get();
@@ -194,13 +254,17 @@ export async function upsertSelfSignupSubscriber(args: {
       // them via metadata so the audit row carries actual signal.
       const { token: _bt, ...beforeSnap } = beforeRow;
       const { token: _at, ...afterSnap } = afterRow;
+      const metadata = {
+        ...(scopeChanged ? { componentIds: nextIds } : {}),
+        ...(restarts ? { restarted: true } : {}),
+      };
       await emitAudit(tx, auditCtx, {
         action: "page_subscriber.update",
         entityType: "page_subscriber",
         entityId: existing.id,
         before: beforeSnap,
         after: afterSnap,
-        ...(scopeChanged ? { metadata: { componentIds: mergedIds } } : {}),
+        ...(scopeChanged || restarts ? { metadata } : {}),
       });
 
       return {
@@ -213,14 +277,24 @@ export async function upsertSelfSignupSubscriber(args: {
         channelType: existing.channelType,
         email: existing.email ?? emailLower,
         token,
+        createdAt,
+        expiresAt: newExpiresAt,
+        earlier: restarts
+          ? undefined
+          : {
+              token: existing.token,
+              expiresAt: existing.expiresAt,
+              componentIds: currentIds,
+            },
         acceptedAt: null,
-        componentIds: mergedIds,
+        componentIds: nextIds,
+        sendLink: true,
       };
     }
 
     // No existing row — create.
     const token = crypto.randomUUID();
-    const expiresAt = new Date(Date.now() + VERIFICATION_EXPIRY_MS);
+    const expiresAt = new Date(Date.now() + VERIFICATION_LINK_MS);
     const inserted = await tx
       .insert(pageSubscriber)
       .values({
@@ -271,9 +345,12 @@ export async function upsertSelfSignupSubscriber(args: {
       channelType: "email" as const,
       email: inserted.email ?? emailLower,
       token: inserted.token,
+      createdAt: inserted.createdAt,
+      expiresAt: inserted.expiresAt,
       acceptedAt: inserted.acceptedAt ?? null,
       unsubscribedAt: inserted.unsubscribedAt ?? null,
       componentIds,
+      sendLink: true,
     };
   });
 }

@@ -1,41 +1,55 @@
 "use client";
 
-import {
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@openstatus/ui/components/ui/tabs";
 import { useQuery } from "@tanstack/react-query";
-import { useExtracted } from "next-intl";
+import { useExtracted, useLocale } from "next-intl";
 import { useParams } from "next/navigation";
 import { useQueryStates } from "nuqs";
 
-import { StatusBlankEvents } from "@/components/content/status/blank";
+import { Card, EmptyLine } from "@/components/content/board/card";
+import { BoardTabs } from "@/components/content/board/dialog";
 import {
-  StatusCardLink,
-  StatusEventTabs,
-  StatusEventTitleInline,
-} from "@/components/content/status/blocks";
+  HistoryMonth,
+  HistoryPanel,
+  HistoryTabs,
+} from "@/components/content/board/history";
+import type { BoardIconName } from "@/components/content/board/icons";
+import { MaintenancePill, StagePill } from "@/components/content/board/pills";
+import { BoardFrame } from "@/components/content/board/shell";
+import { Statement } from "@/components/content/board/statement";
+import { useStatusPage } from "@/components/status-page/floating-button";
+import { usePathnamePrefix } from "@/hooks/use-pathname-prefix";
 import {
-  StatusEvent,
-  StatusEventAffected,
-  StatusEventAffectedBadge,
-  StatusEventAside,
-  StatusEventContent,
-  StatusEventDate,
-  StatusEventGroup,
-  StatusEventTimelineMaintenance,
-  StatusEventTimelineReport,
-  StatusEventTitle,
-  StatusEventTitleCheck,
-} from "@/components/status-page/status-events";
-import { updatesWithImpactChanges } from "@/lib/report-impacts";
+  shortDate,
+  shortDateAndClock,
+  withHourArticles,
+} from "@/lib/event-time";
+import {
+  eventDuration,
+  groupByMonth,
+  maintenanceView,
+  reportView,
+} from "@/lib/event-view";
+import { formatClock } from "@/lib/formatter";
+import { pageHref } from "@/lib/page-address";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { searchParamsParsers } from "./search-params";
 
+interface Row {
+  id: number;
+  href: string;
+  date: Date;
+  title: string;
+  pill: React.ReactNode;
+  meta: string;
+  services: { id: number; name: string }[];
+}
+
 export default function Page() {
   const t = useExtracted();
+  const locale = useLocale();
+  const { timezone } = useStatusPage();
+  const prefix = usePathnamePrefix();
   const [{ tab }, setSearchParams] = useQueryStates(searchParamsParsers);
   const { domain } = useParams<{ domain: string }>();
   const trpc = useTRPC();
@@ -45,117 +59,114 @@ export default function Page() {
 
   if (!page) return null;
 
-  const { statusReports, maintenances } = page;
+  const events = pageHref(prefix, "/events");
+  const day = (date: Date) => shortDate(date, locale, timezone);
+  const clock = (date: Date) => formatClock(date, locale, timezone);
+  const stamp = (date: Date) => shortDateAndClock(date, locale, timezone);
+
+  const reports: Row[] = page.statusReports.map((report) => {
+    const view = reportView(report);
+    const date = day(view.startedAt);
+    return {
+      id: report.id,
+      href: `${events}/report/${report.id}`,
+      date: view.startedAt,
+      title: report.title,
+      pill: <StagePill stage={view.stage} />,
+      meta: view.resolvedAt
+        ? `${date} · ${t("lasted {duration}", {
+            duration: eventDuration(view.startedAt, view.resolvedAt),
+          })}`
+        : date,
+      services: view.affected,
+    };
+  });
+
+  const maintenances: Row[] = page.maintenances.map((maintenance) => {
+    const { from, to } = maintenance;
+    return {
+      id: maintenance.id,
+      href: `${events}/maintenance/${maintenance.id}`,
+      date: from,
+      title: maintenance.title,
+      pill: <MaintenancePill status={maintenanceView(maintenance).status} />,
+      meta:
+        day(from) === day(to)
+          ? withHourArticles(
+              t("{date}, {from} to {to}", {
+                date: day(from),
+                from: clock(from),
+                to: clock(to),
+              }),
+              locale,
+            )
+          : `${stamp(from)} – ${stamp(to)}`,
+      services: maintenance.maintenancesToPageComponents.map(
+        (affected) => affected.pageComponent,
+      ),
+    };
+  });
+
+  const months = (rows: Row[], icon: BoardIconName, empty: string) =>
+    rows.length === 0 ? (
+      <Card roomy>
+        <EmptyLine icon={icon}>{empty}</EmptyLine>
+      </Card>
+    ) : (
+      groupByMonth(rows, (row) => row.date, {
+        locale,
+        timeZone: timezone,
+      }).map((month) => (
+        <HistoryMonth key={month.key} label={month.label} rows={month.events} />
+      ))
+    );
 
   return (
-    <StatusEventTabs
-      defaultValue={tab}
+    <HistoryTabs
+      value={tab}
       onValueChange={(value) =>
-        setSearchParams({ tab: value as "reports" | "maintenances" })
+        setSearchParams({
+          tab: searchParamsParsers.tab.parse(value),
+        })
       }
     >
-      <TabsList>
-        <TabsTrigger value="reports">{t("Reports")}</TabsTrigger>
-        <TabsTrigger value="maintenances">{t("Maintenances")}</TabsTrigger>
-      </TabsList>
-      <TabsContent value="reports">
-        <StatusEventGroup>
-          {statusReports.length > 0 ? (
-            statusReports.map((report) => {
-              const updates = report.statusReportUpdates.sort(
-                (a, b) => b.date.getTime() - a.date.getTime(),
-              );
-              const firstUpdate = updates[updates.length - 1];
-              const lastUpdate = updates[0];
-              // NOTE: updates are sorted descending by date
-              const startedAt =
-                firstUpdate?.date ?? report.createdAt ?? new Date();
-              // HACKY: LEGACY: only resolved via report and not via report update
-              const isReportResolvedOnly =
-                report.status === "resolved" &&
-                lastUpdate?.status !== "resolved";
-              return (
-                <StatusEvent key={report.id}>
-                  <StatusEventAside>
-                    <StatusEventDate date={startedAt} />
-                  </StatusEventAside>
-                  <StatusCardLink href={`./events/report/${report.id}`}>
-                    <StatusEventContent>
-                      <StatusEventTitleInline>
-                        {report.title}
-                        {isReportResolvedOnly ? (
-                          <StatusEventTitleCheck />
-                        ) : null}
-                      </StatusEventTitleInline>
-                      {report.statusReportsToPageComponents.length > 0 ? (
-                        <StatusEventAffected>
-                          {report.statusReportsToPageComponents.map(
-                            (affected) => (
-                              <StatusEventAffectedBadge
-                                key={affected.pageComponent.id}
-                              >
-                                {affected.pageComponent.name}
-                              </StatusEventAffectedBadge>
-                            ),
-                          )}
-                        </StatusEventAffected>
-                      ) : null}
-                      <StatusEventTimelineReport
-                        updates={updatesWithImpactChanges(report)}
-                      />
-                    </StatusEventContent>
-                  </StatusCardLink>
-                </StatusEvent>
-              );
-            })
-          ) : (
-            <StatusBlankEvents />
-          )}
-        </StatusEventGroup>
-      </TabsContent>
-      <TabsContent value="maintenances">
-        <StatusEventGroup>
-          {maintenances.length > 0 ? (
-            maintenances.map((maintenance) => {
-              return (
-                <StatusEvent key={maintenance.id}>
-                  <StatusEventAside>
-                    <StatusEventDate date={maintenance.from} />
-                  </StatusEventAside>
-                  <StatusCardLink
-                    href={`./events/maintenance/${maintenance.id}`}
-                  >
-                    <StatusEventContent>
-                      <StatusEventTitle>{maintenance.title}</StatusEventTitle>
-                      {maintenance.maintenancesToPageComponents.length > 0 ? (
-                        <StatusEventAffected>
-                          {maintenance.maintenancesToPageComponents.map(
-                            (affected) => (
-                              <StatusEventAffectedBadge
-                                key={affected.pageComponent.id}
-                              >
-                                {affected.pageComponent.name}
-                              </StatusEventAffectedBadge>
-                            ),
-                          )}
-                        </StatusEventAffected>
-                      ) : null}
-                      <StatusEventTimelineMaintenance
-                        maintenance={maintenance}
-                      />
-                    </StatusEventContent>
-                  </StatusCardLink>
-                </StatusEvent>
-              );
-            })
-          ) : (
-            <StatusBlankEvents
-              title={t("No maintenances found")}
-              description={t("No maintenances found for this status page.")}
+      <BoardFrame
+        statement={
+          <Statement
+            long
+            tone="none"
+            icon="history"
+            eyebrow={t("Status")}
+            title={t("History")}
+            lead={t("Every incident and maintenance published on this page.")}
+          >
+            <BoardTabs
+              label={t("History")}
+              tabs={[
+                { value: "reports", label: t("Incidents") },
+                { value: "maintenances", label: t("Maintenances") },
+              ]}
             />
+          </Statement>
+        }
+      >
+        <HistoryPanel value="reports" empty={reports.length === 0}>
+          {months(
+            reports,
+            "task_alt",
+            t(
+              "No incident published so far. When there is one, it stays on record here.",
+            ),
           )}
-        </StatusEventGroup>
-      </TabsContent>
-    </StatusEventTabs>
+        </HistoryPanel>
+        <HistoryPanel value="maintenances" empty={maintenances.length === 0}>
+          {months(
+            maintenances,
+            "event_available",
+            t("No maintenance published so far."),
+          )}
+        </HistoryPanel>
+      </BoardFrame>
+    </HistoryTabs>
   );
 }

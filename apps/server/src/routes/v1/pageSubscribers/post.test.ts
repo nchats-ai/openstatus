@@ -1,11 +1,18 @@
 import { and, db, eq, isNull } from "@openstatus/db";
 import { pageSubscriber } from "@openstatus/db/src/schema";
-import { delivery, resend } from "@openstatus/emails/src/send";
-import { expect, test, vi } from "vitest";
+import { SendAnswerLostError } from "@openstatus/subscriptions/email-settings";
+import { beforeEach, expect, test, vi } from "vitest";
 
 import { app } from "@/index";
+import { subscriptionSpies } from "@/libs/test/doubles/state";
 
 import { PageSubscriberSchema } from "./schema";
+
+const { sendVerification } = subscriptionSpies;
+
+beforeEach(() => {
+  sendVerification.mockClear();
+});
 
 test("create a page subscription", async () => {
   const res = await app.request("/v1/page_subscriber/1/update", {
@@ -30,20 +37,14 @@ test("create a page subscription", async () => {
   }
 });
 
-test("sends the same redesigned verification email as the status page form", async () => {
-  const enabled = vi.spyOn(delivery, "enabled").mockImplementation(() => true);
-  const send = vi
-    .spyOn(resend.emails, "send")
-    .mockImplementation(() =>
-      Promise.resolve({ data: { id: "email_1" }, error: null } as never),
-    );
+const email = "verify-mail@openstatus.dev";
 
-  const email = "verify-mail@openstatus.dev";
-  const cleanup = () =>
-    db.delete(pageSubscriber).where(eq(pageSubscriber.email, email));
-
+/** One request for `email`: its status and the row it left. */
+async function subscribe() {
+  const mine = eq(pageSubscriber.email, email);
+  await db.delete(pageSubscriber).where(mine);
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
   try {
-    await cleanup();
     const res = await app.request("/v1/page_subscriber/1/update", {
       method: "POST",
       headers: {
@@ -52,31 +53,67 @@ test("sends the same redesigned verification email as the status page form", asy
       },
       body: JSON.stringify({ email }),
     });
-    expect(res.status).toBe(200);
-
-    expect(send).toHaveBeenCalledTimes(1);
-    const payload = send.mock.calls[0][0];
-    expect(payload.to).toEqual([email]);
-    expect(payload.from).toMatch(/^".+" <updates@example\.com>$/);
-    expect(payload.subject).toMatch(/^Confirm your subscription to /);
-    expect(payload.headers).toEqual({
-      "List-Unsubscribe": expect.stringMatching(
-        /^<https:\/\/[^/]+\/api\/unsubscribe\/[0-9a-f-]{36}>$/,
-      ),
-      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-    });
-    // the route calls the template as a function, so this is its <Layout>
-    const layout = payload.react as unknown as {
-      props: { brand: { name: string }; pill: { label: string } };
-    };
-    expect(layout.props.brand.name).toMatch(/Status$/);
-    expect(layout.props.pill.label).toBe("Confirm");
+    const row = await db.select().from(pageSubscriber).where(mine).get();
+    return { status: res.status, row };
   } finally {
-    await cleanup();
-    send.mockRestore();
-    enabled.mockRestore();
+    logged.mockRestore();
+    await db.delete(pageSubscriber).where(mine);
   }
+}
+
+test("sends the status page form's own verification email", async () => {
+  const { status, row } = await subscribe();
+
+  expect(status).toBe(200);
+  expect(sendVerification).toHaveBeenCalledTimes(1);
+  const [message, link] = sendVerification.mock.calls[0];
+  expect(message).toMatchObject({
+    id: row?.id,
+    email,
+    token: row?.token,
+    componentIds: [],
+    linkTermMs: 7 * 24 * 60 * 60 * 1000,
+  });
+  expect(message.pageName).toBeTruthy();
+  expect(link).toMatch(new RegExp(`^https://[^/]+/verify/${row?.token}$`));
+  expect(row?.expiresAt?.getTime()).toBeGreaterThan(Date.now());
 });
+
+test.each([
+  {
+    failure: "is refused",
+    status: 200,
+    link: "expired",
+    fail: () => sendVerification.mockRejectedValueOnce(new Error("refused")),
+  },
+  {
+    failure: "lacks a setting",
+    status: 500,
+    link: "expired",
+    fail: () => vi.stubEnv("EMAIL_STATUS_PAGE_DOMAIN", ""),
+  },
+  {
+    failure: "gets no answer",
+    status: 200,
+    link: "working",
+    fail: () =>
+      sendVerification.mockRejectedValueOnce(new SendAnswerLostError()),
+  },
+])(
+  "a verification e-mail that $failure leaves the link $link",
+  async ({ status, link, fail }) => {
+    fail();
+    try {
+      const result = await subscribe();
+
+      expect(result.status).toBe(status);
+      const endsAt = result.row?.expiresAt?.getTime() ?? Number.NaN;
+      expect(endsAt > Date.now()).toBe(link === "working");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  },
+);
 
 test("create a scubscriber with invalid email should return a 400", async () => {
   const res = await app.request("/v1/page_subscriber/1/update", {

@@ -1,8 +1,9 @@
 "use client";
 
+import { useParams } from "next/navigation";
 import { useSyncExternalStore } from "react";
 
-import { localeHome } from "@/lib/page-address";
+import { addressLocale, localeHome } from "@/lib/page-address";
 
 const subscribe = () => () => {};
 
@@ -14,4 +15,10 @@ export function useLocaleHome() {
     // the server only sees the rewritten path
     () => "/",
   );
+}
+
+/** The language of such a screen; see `addressLocale`. */
+export function useAddressLocale() {
+  const params = useParams<{ locale?: string }>();
+  return addressLocale(useLocaleHome(), params?.locale);
 }

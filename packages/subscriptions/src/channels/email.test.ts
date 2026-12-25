@@ -10,6 +10,7 @@ import {
   type MockInstance,
 } from "vitest";
 
+import { SendAnswerLostError } from "../email-settings";
 import type { PageUpdate, Subscription } from "../types";
 import {
   pageUpdateEmailFingerprint,
@@ -56,7 +57,7 @@ function makeUpdate(overrides: Partial<PageUpdate> = {}): PageUpdate {
 beforeEach(() => {
   sendPageSubscriptionMock = vi
     .spyOn(EmailClient.prototype, "sendPageSubscription")
-    .mockImplementation(() => Promise.resolve(undefined));
+    .mockImplementation(() => Promise.resolve("sent"));
   sendPageUpdateMock = vi
     .spyOn(EmailClient.prototype, "sendPageUpdate")
     .mockImplementation(() => Promise.resolve(undefined));
@@ -126,6 +127,49 @@ describe("sendEmailVerification", () => {
     expect(args.token).toBe("token-123");
     expect(args.pageSlug).toBe("test");
     expect(args.customDomain).toBe("status.acme.com/en");
+  });
+
+  test("a refused e-mail and a lost answer fail in their own ways", async () => {
+    const send = () => sendEmailVerification(makeSub(), "https://a.test/v");
+
+    sendPageSubscriptionMock.mockResolvedValueOnce("refused");
+    await expect(send()).rejects.not.toBeInstanceOf(SendAnswerLostError);
+    sendPageSubscriptionMock.mockResolvedValueOnce("lost");
+    await expect(send()).rejects.toBeInstanceOf(SendAnswerLostError);
+  });
+
+  test("keys a message by what it says, at any time, without its token", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2030-01-01T23:59:50Z"));
+    await sendEmailVerification(
+      makeSub({ linkTermMs: 3_600_000 }),
+      "https://example.com/verify/abc",
+    );
+    const [args] = sendPageSubscriptionMock.mock.calls[0];
+    expect(args.linkTermMs).toBe(3_600_000);
+
+    const message = { html: "<a>/verify/token-123</a>" };
+    const first = args.idempotencyKey(message);
+    expect(first).toMatch(/^page-subscription:1:/);
+    expect(first).not.toContain("token-123");
+    vi.setSystemTime(new Date("2030-01-02T00:00:10Z"));
+    expect(args.idempotencyKey({ ...message })).toBe(first);
+    expect(args.idempotencyKey({ html: "<a>/verify/other</a>" })).not.toBe(
+      first,
+    );
+    vi.useRealTimers();
+  });
+
+  test("passes the chosen services' names", async () => {
+    await sendEmailVerification(
+      makeSub({ componentNames: ["Web app", "API"] }),
+      "https://example.com/verify/abc",
+    );
+
+    expect(sendPageSubscriptionMock.mock.calls[0]?.[0].components).toEqual([
+      "Web app",
+      "API",
+    ]);
   });
 });
 

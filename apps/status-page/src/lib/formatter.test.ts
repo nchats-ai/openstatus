@@ -9,9 +9,11 @@ import {
   formatMillisecondsRange,
   formatNumber,
   formatPercentage,
+  formatStamp,
   formatTime,
   formatTimestamp,
   localizeUptime,
+  zoneName,
 } from "./formatter";
 
 // Timestamps render in UTC unless a zone is given, never in the viewer's
@@ -260,6 +262,44 @@ describe("formatter in Portuguese", () => {
     expect(localizeUptime("99.98%", "de")).toBe("99.98%");
     expect(formatTimestamp(date, "UTC", false, "fr")).toBe(
       "Jan 15, 2024 14:30",
+    );
+  });
+});
+
+describe("zoneName", () => {
+  const at = new Date("2026-11-11T12:00:00Z");
+
+  test("leaves «Padrão» out in Portuguese only", () => {
+    expect(zoneName("America/Sao_Paulo", "pt", at)).toBe(
+      "Horário de Brasília (BRT)",
+    );
+    expect(zoneName("America/Sao_Paulo", "en", at)).toMatch(
+      /^Brasilia Standard Time/,
+    );
+  });
+
+  test("keeps a zone named without «Padrão»", () => {
+    expect(zoneName("Europe/Lisbon", "pt", at)).toMatch(
+      /^Horário da Europa Ocidental \(/,
+    );
+  });
+});
+
+describe("formatStamp", () => {
+  const at = new Date("2026-11-11T12:42:00Z");
+
+  test("names the zone in the page's language", () => {
+    expect(formatStamp(at, "de", "Europe/Berlin")).toBe(
+      "11. Nov. 2026, 13:42 (MEZ)",
+    );
+  });
+
+  test("keeps the English and Portuguese names", () => {
+    expect(formatStamp(at, "en", "Europe/Berlin")).toBe(
+      "Nov 11, 2026, 13:42 (GMT+1)",
+    );
+    expect(formatStamp(at, "pt", "America/Sao_Paulo")).toBe(
+      "11 de nov. de 2026, 09:42 (BRT)",
     );
   });
 });

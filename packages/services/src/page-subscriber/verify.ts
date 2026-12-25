@@ -14,6 +14,9 @@ import {
 import { ValidationError } from "../errors";
 import { resolveSubscriberByToken } from "./internal";
 import { VerifySelfSignupSubscriberInput } from "./schemas";
+import { verificationLinkEndsAt } from "./verification-link";
+
+export class VerificationExpiredError extends ValidationError {}
 
 export type VerifyResult = {
   id: number;
@@ -81,8 +84,9 @@ export async function verifySelfSignupSubscriber(args: {
     };
   }
 
-  if (row.expiresAt && row.expiresAt < new Date()) {
-    throw new ValidationError("Verification token expired");
+  const endsAt = verificationLinkEndsAt(row);
+  if (endsAt && endsAt < new Date()) {
+    throw new VerificationExpiredError("Verification token expired");
   }
 
   return withTransaction(dbOnlyContext(args.db), async (tx) => {

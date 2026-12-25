@@ -46,6 +46,13 @@ describe("statusPage lookup by slug or custom domain", () => {
     expect(result?.id).toBe(pageId);
   });
 
+  test("says when it read the page", async () => {
+    const before = Date.now();
+    const result = await caller().statusPage.get({ slug });
+    expect(result?.readAt.getTime()).toBeGreaterThanOrEqual(before);
+    expect(result?.readAt.getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
   test("returns null for an unknown host", async () => {
     const result = await caller().statusPage.get({
       slug: `missing-${customDomain}`,

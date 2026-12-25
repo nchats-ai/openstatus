@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
 import { defaultLocale, locales } from "./src/i18n/config";
+import { READ_LIMIT_MS } from "./src/lib/read-limit";
 
 const isDev = process.env.NODE_ENV === "development";
 
@@ -41,6 +42,8 @@ const useNucleoIcons = process.env.ICON_SET === "nucleo";
 
 const nextConfig: NextConfig = {
   output: process.env.SELF_HOST === "true" ? "standalone" : undefined,
+  // compiled into this app alone: the other users of the database have long writes
+  env: { DATABASE_REQUEST_TIMEOUT_MS: String(READ_LIMIT_MS) },
   experimental: {
     authInterrupts: true,
     // barrel-optimize only when unaliased — the rewrite would bypass the nucleo alias

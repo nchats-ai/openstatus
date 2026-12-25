@@ -1,6 +1,7 @@
 import { pagePasswordRateLimit } from "@openstatus/api/src/lib/page-password-rate-limit";
 import { resolveClientIp } from "@openstatus/services/page-access";
 import { getPublicStatusPageRow } from "@openstatus/services/public-status-page";
+import { withoutQueryParams } from "@openstatus/utils/src/query-error";
 import { type NextRequest, NextResponse } from "next/server";
 
 import { auth } from "./lib/auth";
@@ -18,12 +19,24 @@ import { detectMarkdown } from "./lib/proxy/detect-markdown";
 import { gatePasswordAttempt } from "./lib/proxy/gate-password-attempt";
 import { resolveUnresolvedHostAction } from "./lib/proxy/resolve-unresolved-host-action";
 import { sanitizeRedirectParam } from "./lib/proxy/sanitize-redirect-param";
+import { unavailableResponse } from "./lib/proxy/unavailable-response";
 import { viewerSession } from "./lib/proxy/viewer-session";
+import { withinReadLimit } from "./lib/read-limit";
 import { resolveRoute } from "./lib/resolve-route";
 
 const isSelfHosted = process.env.SELF_HOST === "true";
 
+// An error thrown here is a blank 500: no route, so no error screen, is reached.
 export default async function proxy(req: NextRequest) {
+  try {
+    return await routeRequest(req);
+  } catch (error) {
+    console.error("Error resolving a status page:", withoutQueryParams(error));
+    return unavailableResponse(req);
+  }
+}
+
+async function routeRequest(req: NextRequest) {
   const url = req.nextUrl.clone();
   const passthroughResponse = NextResponse.next();
 
@@ -76,7 +89,9 @@ export default async function proxy(req: NextRequest) {
   // host's own page read in that language.
   const mountedPage =
     initialRoute.type === "hostname" && initialRoute.localeExplicit
-      ? await findMountedPage(initialRoute.prefix, initialRoute.locale)
+      ? await withinReadLimit(
+          findMountedPage(initialRoute.prefix, initialRoute.locale),
+        )
       : null;
   const mountedRoute = mountedPage
     ? applyMountedPage(initialRoute, mountedPage)
@@ -110,7 +125,9 @@ export default async function proxy(req: NextRequest) {
 
   const _page =
     mountedPage ??
-    (await getPublicStatusPageRow({ input: { slug: initialRoute.prefix } }));
+    (await withinReadLimit(
+      getPublicStatusPageRow({ input: { slug: initialRoute.prefix } }),
+    ));
 
   // No page for this host/slug — never fall through to the theme explorer.
   if (!_page) {
@@ -123,16 +140,19 @@ export default async function proxy(req: NextRequest) {
 
   const clientIp = resolveClientIp(req.headers);
   const cookieKey = createProtectedCookieKey(_page.slug);
-  const { queryPassword, cookiePassword, clearCookie } =
-    await gatePasswordAttempt({
+  const { queryPassword, cookiePassword, clearCookie } = await withinReadLimit(
+    gatePasswordAttempt({
       page: _page,
       clientIp,
       queryPassword: url.searchParams.get("pw"),
       cookiePassword: req.cookies.get(cookieKey)?.value,
       limiter: pagePasswordRateLimit(),
-    });
+    }),
+  );
 
-  const session = await viewerSession(auth, req, _page.accessType);
+  const session = await withinReadLimit(
+    viewerSession(auth, req, _page.accessType),
+  );
 
   const action = composePageAction({
     route,

@@ -59,9 +59,9 @@ export function StatusBlocksProvider({
           long: t("All Systems Operational"),
           short: t("Operational"),
         },
-        degraded: { long: t("Degraded Performance"), short: t("Degraded") },
-        error: { long: t("Downtime Performance"), short: t("Downtime") },
-        info: { long: t("Maintenance"), short: t("Maintenance") },
+        degraded: { long: t("Degraded"), short: t("Degraded") },
+        error: { long: t("Major outage"), short: t("Major outage") },
+        info: { long: t("Under maintenance"), short: t("Under maintenance") },
         empty: { long: t("No Data"), short: t("No Data") },
       },
       incidentStatus: {
@@ -84,7 +84,7 @@ export function StatusBlocksProvider({
       },
       componentImpact: {
         operational: t("Operational"),
-        degraded_performance: t("Degraded performance"),
+        degraded_performance: t("Degraded"),
         partial_outage: t("Partial outage"),
         major_outage: t("Major outage"),
       },

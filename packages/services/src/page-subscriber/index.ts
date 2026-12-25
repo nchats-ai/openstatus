@@ -3,16 +3,18 @@ export {
   type CreatePageSubscriberResult,
 } from "./create";
 export { deletePageSubscriber } from "./delete";
+export { expireSubscriberLink } from "./expire-link";
 export {
   type SubscriberByTokenResult,
   getSubscriberByToken,
+  maskEmail,
 } from "./get-by-token";
-export { hasPendingSubscriber } from "./has-pending";
 export {
   countPageSubscribers,
   listPageSubscribers,
   type PageSubscriberListItem,
 } from "./list";
+export { sendOrExpireLink } from "./send-or-expire-link";
 export { sendPageSubscriberTestWebhook } from "./send-test-webhook";
 export { sendSubscriberVerification } from "./send-verification";
 export {
@@ -31,13 +33,17 @@ export {
   type UpsertSelfSignupResult,
   upsertSelfSignupSubscriber,
 } from "./upsert";
-export { type VerifyResult, verifySelfSignupSubscriber } from "./verify";
+export {
+  VerificationExpiredError,
+  type VerifyResult,
+  verifySelfSignupSubscriber,
+} from "./verify";
 export {
   CreatePageSubscriberInput,
   CreateSlackSubscriberInput,
   DeletePageSubscriberInput,
+  ExpireSubscriberLinkInput,
   GetSubscriberByTokenInput,
-  HasPendingSubscriberInput,
   ListPageSubscribersInput,
   ListSlackSubscribersInput,
   RemoveSlackSubscriberInput,

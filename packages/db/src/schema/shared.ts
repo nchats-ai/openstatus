@@ -210,11 +210,14 @@ export const selectPublicPageLightSchemaWithRelation = selectPageSchema
     pageComponentGroups: selectPageComponentGroupSchema.array().prefault([]),
     whiteLabel: z.boolean().prefault(false),
   })
-  // `password` is access-control state, never client-facing — gates read it
-  // server-side from the DB. See status-page markdown/feed routes.
+  // `password` and the allow lists are access-control state, never
+  // client-facing — gates read them server-side from the DB. See status-page
+  // markdown/feed routes.
   .omit({
     id: true,
     password: true,
+    authEmailDomains: true,
+    allowedIpRanges: true,
   });
 
 export const selectPublicPageSchemaWithRelation = selectPageSchema
@@ -239,8 +242,11 @@ export const selectPublicPageSchemaWithRelation = selectPageSchema
       .transform((val) => val ?? "free"),
     statusUpdateTypes: z.array(z.enum(subscriptionChannels)),
     whiteLabel: z.boolean().prefault(false),
+    /** When the server read the page: the "now" its events are judged by. */
+    readAt: z.date(),
   })
-  .omit({ password: true });
+  // access-control state, as above
+  .omit({ password: true, authEmailDomains: true, allowedIpRanges: true });
 
 export type StatusReportWithUpdates = z.infer<
   typeof selectStatusReportPageSchema

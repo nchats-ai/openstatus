@@ -1,3 +1,4 @@
+import { withoutQueryParams } from "@openstatus/utils/src/query-error";
 import * as Sentry from "@sentry/nextjs";
 import {
   QueryCache,
@@ -11,7 +12,7 @@ export function makeQueryClient() {
     // to observe a failed server-side prefetch.
     queryCache: new QueryCache({
       onError: (error, query) =>
-        Sentry.captureException(error, {
+        Sentry.captureException(withoutQueryParams(error), {
           extra: { queryHash: query.queryHash },
         }),
     }),

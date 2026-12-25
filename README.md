@@ -8,6 +8,8 @@ changes:
 - The status page is available in Brazilian Portuguese (`pt`).
 - Subscriber e-mails (confirm subscription, incident update and maintenance) are
   written in Brazilian Portuguese when the page's default language is `pt`.
+- A subscription is confirmed by a button on the page the e-mail's link opens:
+  opening the link, as mail scanners do, confirms nothing.
 - E-mails carry only the sender, names, addresses and links you configure
   (below).
 - Subscriber e-mails carry the one-click unsubscribe headers (RFC 8058). The
@@ -20,6 +22,17 @@ changes:
 - A status page can live under a path of another page's host
   (`status.acme.com/en`, below).
 - The upstream GitHub workflows are replaced by one that builds four images.
+- The status page has a new design and carries the nchats brand. Its new
+  sentences in German, French, Hindi, Japanese, Korean and Turkish have not been
+  reviewed by native speakers.
+- Its calendar shows the days before there was anything to publish as days
+  without data.
+- A status report in `monitoring` stays open until it is resolved.
+- Choosing some services and then none of them is refused when subscribing or
+  changing a subscription, instead of being stored as every service.
+
+The nchats name and logo are not offered under the AGPL-3.0 license: replace
+them in a copy of your own.
 
 ### A page under a path
 

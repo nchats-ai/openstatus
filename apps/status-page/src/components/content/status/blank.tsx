@@ -8,8 +8,6 @@ import { Link } from "@/components/common/link";
 export {
   StatusBlankContainer,
   StatusBlankTitle,
-  StatusBlankDescription,
-  StatusBlankContent,
   StatusBlankReport,
   StatusBlankMonitor,
   StatusBlankPage,
@@ -18,7 +16,6 @@ export {
   StatusBlankReportUpdate,
   StatusBlankOverlay,
   StatusBlankAction,
-  StatusBlankEvents,
   StatusBlankMonitors,
 } from "@openstatus/ui/components/blocks/status-blank";
 

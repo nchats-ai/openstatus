@@ -1,3 +1,4 @@
+import { withoutQueryParams } from "@openstatus/utils/src/query-error";
 import type { NextRequest } from "next/server";
 
 import {
@@ -7,6 +8,7 @@ import {
   toUnresolvedIncidents,
 } from "@/content/status-json";
 import { jsonError, respondWithPageJson } from "@/lib/http/page-json-response";
+import { unavailable } from "@/lib/http/unavailable";
 import { MOUNT_PATH_HEADER } from "@/lib/proxy/apply-mounted-page";
 
 // trpc httpBatchLink needs Node, matching the markdown route.
@@ -34,7 +36,10 @@ export async function GET(
             : toSummary(page, baseUrl),
     });
   } catch (error) {
-    console.error("Error serving status-page status JSON:", error);
-    return jsonError(500, "Internal Server Error");
+    console.error(
+      "Error serving status-page status JSON:",
+      withoutQueryParams(error),
+    );
+    return unavailable("json");
   }
 }

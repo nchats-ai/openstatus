@@ -29,12 +29,20 @@ const onSubmit = async () => {};
 function checkboxes(html: string) {
   return [
     ...html.matchAll(
-      /role="checkbox" aria-checked="([^"]+)"[\s\S]*?<label[^>]*>([^<]+)<\/label>/g,
+      /role="checkbox" aria-checked="([^"]+)"[\s\S]*?<span>([^<]+)<\/span>/g,
     ),
   ].map((m) => [m[2], m[1]]);
 }
 
 describe("FormManageSubscription", () => {
+  it("says only that an ended subscription has ended", () => {
+    const html = renderToStaticMarkup(
+      <FormManageSubscription page={page} onSubmit={onSubmit} ended />,
+    );
+    expect(html).toContain("<span>This subscription has ended.</span>");
+    expect(checkboxes(html)).toEqual([]);
+  });
+
   it("checks the selected components and marks a partial group as mixed", () => {
     const html = renderToStaticMarkup(
       <FormManageSubscription
@@ -44,7 +52,7 @@ describe("FormManageSubscription", () => {
       />,
     );
     expect(checkboxes(html)).toEqual([
-      ["Subscribe to specific components", "true"],
+      ["Get notices of some services only", "true"],
       ["API", "mixed"],
       ["REST", "true"],
       ["GraphQL", "false"],
@@ -68,7 +76,7 @@ describe("FormManageSubscription", () => {
       <FormManageSubscription page={page} onSubmit={onSubmit} />,
     );
     expect(checkboxes(html)[0]).toEqual([
-      "Subscribe to specific components",
+      "Get notices of some services only",
       "true",
     ]);
     expect(html).toContain("REST");
@@ -91,8 +99,5 @@ describe("FormManageSubscription", () => {
       <FormManageSubscription page={asPage([])} onSubmit={onSubmit} />,
     );
     expect(html).toContain("No components to subscribe to");
-    expect(html).toContain(
-      "This status page has no components to subscribe to.",
-    );
   });
 });

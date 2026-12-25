@@ -1,59 +1,127 @@
 "use client";
 
-import { Stack } from "@openstatus/ui/components/custom/stack";
+import type { StatusMaintenanceStatus } from "@openstatus/ui/components/blocks/status.types";
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "next/navigation";
+import { useExtracted, useLocale } from "next-intl";
+import { notFound, useParams } from "next/navigation";
 
-import MaintenanceNotFound from "@/app/(status-page)/[domain]/[locale]/(public)/events/(view)/maintenance/not-found";
-import { ButtonBack } from "@/components/common/button/back";
-import { ButtonCopyLink } from "@/components/common/button/copy-link";
-import { PageToolbar } from "@/components/content/layout/page-shell";
 import {
-  StatusEvent,
-  StatusEventAffected,
-  StatusEventAffectedBadge,
-  StatusEventAside,
-  StatusEventContent,
-  StatusEventDate,
-  StatusEventTimelineMaintenance,
-  StatusEventTitle,
-} from "@/components/status-page/status-events";
+  BackLink,
+  EventActions,
+} from "@/app/(status-page)/[domain]/[locale]/(public)/events/_components/event-parts";
+import { Fact, Facts } from "@/components/content/board/facts";
+import { SoloLoadError } from "@/components/content/board/load-error";
+import {
+  MaintenancePill,
+  PillRow,
+  ServiceChip,
+  StatePill,
+} from "@/components/content/board/pills";
+import { BoardFrame } from "@/components/content/board/shell";
+import { SoloLoading } from "@/components/content/board/solo";
+import { Statement } from "@/components/content/board/statement";
+import { EventText, UpdatesCard } from "@/components/content/board/timeline";
+import { useStatusPage } from "@/components/status-page/floating-button";
+import { capitalize, shortDateAndClock, weekday } from "@/lib/event-time";
+import { maintenanceView } from "@/lib/event-view";
+import { formatStamp } from "@/lib/formatter";
+import type { Tone } from "@/lib/home-summary";
 import { useTRPC } from "@/lib/trpc/client";
 
+const DOT: Record<StatusMaintenanceStatus, Tone> = {
+  scheduled: "info",
+  in_progress: "info",
+  completed: "ok",
+};
+
 export default function MaintenancePage() {
+  const t = useExtracted();
+  const locale = useLocale();
+  const { timezone } = useStatusPage();
   const trpc = useTRPC();
   const { id, domain } = useParams<{ id: string; domain: string }>();
-  const { data: maintenance } = useQuery(
+  const {
+    data: maintenance,
+    isError,
+    refetch,
+  } = useQuery(
     trpc.statusPage.getMaintenance.queryOptions({
       id: Number(id),
       slug: domain,
     }),
   );
 
-  if (!maintenance) return <MaintenanceNotFound />;
+  // null is the server's "no such maintenance"; a failed read leaves nothing
+  if (maintenance === null) notFound();
+  if (!maintenance) {
+    return isError ? (
+      <SoloLoadError onRetry={() => void refetch()} />
+    ) : (
+      <SoloLoading />
+    );
+  }
+
+  const view = maintenanceView(maintenance);
+  const stamp = (date: Date) =>
+    `${capitalize(weekday(date, locale, timezone), locale)}, ${formatStamp(date, locale, timezone)}`;
 
   return (
-    <Stack gap="4">
-      <PageToolbar>
-        <ButtonBack href="../" />
-        <ButtonCopyLink />
-      </PageToolbar>
-      <StatusEvent>
-        <StatusEventAside>
-          <StatusEventDate date={maintenance.from} />
-        </StatusEventAside>
-        <StatusEventContent hoverable={false}>
-          <StatusEventTitle>{maintenance.title}</StatusEventTitle>
-          <StatusEventAffected>
-            {maintenance.maintenancesToPageComponents.map((affected) => (
-              <StatusEventAffectedBadge key={affected.pageComponent.id}>
-                {affected.pageComponent.name}
-              </StatusEventAffectedBadge>
-            ))}
-          </StatusEventAffected>
-          <StatusEventTimelineMaintenance maintenance={maintenance} />
-        </StatusEventContent>
-      </StatusEvent>
-    </Stack>
+    <BoardFrame
+      statement={
+        <Statement
+          long
+          tone="info"
+          icon="construction"
+          eyebrow={t("Maintenance")}
+          title={maintenance.title}
+          back={<BackLink />}
+          actions={<EventActions />}
+        >
+          {view.lead ? <EventText lead>{view.lead}</EventText> : null}
+          <PillRow>
+            <MaintenancePill status={view.status} />
+          </PillRow>
+          <Facts>
+            <Fact label={t("Start")}>{stamp(maintenance.from)}</Fact>
+            <Fact label={t("Planned end")}>{stamp(maintenance.to)}</Fact>
+            {maintenance.maintenancesToPageComponents.length > 0 ? (
+              <Fact label={t("Affected services")}>
+                <PillRow>
+                  {maintenance.maintenancesToPageComponents.map(
+                    ({ pageComponent }) =>
+                      view.status === "in_progress" ? (
+                        <StatePill
+                          key={pageComponent.id}
+                          name={pageComponent.name}
+                          state="maintenance"
+                        />
+                      ) : (
+                        <ServiceChip key={pageComponent.id}>
+                          {pageComponent.name}
+                        </ServiceChip>
+                      ),
+                  )}
+                </PillRow>
+              </Fact>
+            ) : null}
+          </Facts>
+        </Statement>
+      }
+    >
+      {view.updates.length > 0 ? (
+        <UpdatesCard
+          title={t("Updates")}
+          order={t("Newest first")}
+          updates={view.updates.map((update) => ({
+            id: update.id,
+            date: update.date,
+            time: shortDateAndClock(update.date, locale, timezone),
+            dot: DOT[update.status],
+            pill: <MaintenancePill status={update.status} />,
+            message: update.message,
+          }))}
+        />
+      ) : null}
+    </BoardFrame>
   );
 }

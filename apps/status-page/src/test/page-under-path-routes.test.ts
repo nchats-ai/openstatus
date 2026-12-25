@@ -116,6 +116,11 @@ vi.mock("next/headers", () => ({
 
 vi.mock("@/lib/auth", () => ({ auth: async () => null }));
 
+vi.mock("next-intl/server", async (original) => ({
+  ...(await original<typeof import("next-intl/server")>()),
+  getExtracted: async () => (message: string) => message,
+}));
+
 vi.mock("@/lib/trpc/server", () => {
   type Query = { name: string; slug: string; id?: number };
   const procedure = (name: string) => ({
@@ -168,6 +173,8 @@ const { GET: getMarkdown } =
 const { GET: getFeed } =
   await import("@/app/(status-page)/[domain]/[locale]/(public)/feed/[type]/route");
 const { default: sitemap } = await import("@/app/sitemap");
+const { generateMetadata: pageMetadata } =
+  await import("@/app/(status-page)/[domain]/layout");
 const { generateMetadata: overviewMetadata } =
   await import("@/app/(status-page)/[domain]/[locale]/(public)/page");
 const { generateMetadata: eventsMetadata } =
@@ -351,7 +358,9 @@ describe("what a screen says about its address", () => {
     [
       "/events",
       (domain: string) =>
-        eventsMetadata({ params: Promise.resolve({ domain }) }),
+        eventsMetadata({
+          params: Promise.resolve({ domain, locale: "en" }),
+        }),
     ],
     [
       "/monitors",
@@ -384,12 +393,37 @@ describe("what a screen says about its address", () => {
     expect((await metadata("beta")).alternates).not.toHaveProperty("languages");
   });
 
+  const picture = {
+    url: `${ROOT}/assets/og.png`,
+    width: 1200,
+    height: 630,
+    type: "image/png",
+    alt: "nchats Status",
+  };
+
+  test.each([
+    ["acme", "shows the host's picture", [picture]],
+    ["acme-en", "shows the host's picture", [picture]],
+    ["beta", "has no host of its own to show one from", []],
+  ])("a shared link to %s %s", async (domain, _, images) => {
+    state.pages = [HOST_PAGE, EN_PAGE, page("beta", "")];
+    const { openGraph, twitter } = await pageMetadata({
+      params: Promise.resolve({ domain }),
+    });
+    expect(openGraph).toMatchObject({ images });
+    expect(twitter).toMatchObject({ card: "summary_large_image", images });
+  });
+
   test.each([
     ["/events/report/7", report, "7"],
     ["/events/maintenance/5", maintenance, "5"],
     ["/monitors/3", monitor, "3"],
   ])("%s belongs to one page", async (path, layout, id) => {
-    const params = Promise.resolve({ domain: "acme-en", id });
+    const params = Promise.resolve({
+      domain: "acme-en",
+      id,
+      locale: "en" as const,
+    });
     const { alternates } = await layout.generateMetadata({ params });
     expect(alternates?.canonical).toBe(`${BASE}${path}`);
     expect(alternates).not.toHaveProperty("languages");

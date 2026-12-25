@@ -123,12 +123,23 @@ export type GetSubscriberByTokenInput = z.infer<
   typeof GetSubscriberByTokenInput
 >;
 
-export const HasPendingSubscriberInput = z.object({
-  email: z.email(),
-  pageId: z.number().int().positive(),
+export const ExpireSubscriberLinkInput = z.object({
+  id: z.number().int().positive(),
+  token: z.string(),
+  expiresAt: z.date(),
+  /** What the request wrote over; none for a row that is new or started anew. */
+  earlier: z
+    .object({
+      token: z.string().nullable(),
+      expiresAt: z.date().nullable(),
+      componentIds: componentIdList,
+    })
+    .optional(),
+  /** The e-mail may have been sent: its link keeps working. */
+  answerLost: z.boolean().optional(),
 });
-export type HasPendingSubscriberInput = z.infer<
-  typeof HasPendingSubscriberInput
+export type ExpireSubscriberLinkInput = z.infer<
+  typeof ExpireSubscriberLinkInput
 >;
 
 export const UpdateSubscriberScopeInput = z.object({

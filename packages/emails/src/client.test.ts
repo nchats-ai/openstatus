@@ -41,6 +41,84 @@ const idempotencyConflict = {
   error: { name: "invalid_idempotent_request" },
 } as any;
 
+describe("EmailClient.sendPageSubscription", () => {
+  const answer = (status: number, body: string) => () =>
+    Promise.resolve(new Response(body, { status }));
+  const refusal = (status: number, name: string) =>
+    answer(status, JSON.stringify({ name, statusCode: status, message: "no" }));
+
+  const lost = () => Promise.reject(new TypeError("fetch failed"));
+  const taken = answer(200, '{"id":"email_1"}');
+  const inProgress = refusal(409, "concurrent_idempotent_requests");
+
+  const subscribe = (idempotencyKey?: () => string) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    return new EmailClient({ apiKey: "re_test_123" }).sendPageSubscription({
+      to: "visitor@example.com",
+      token: "t",
+      page: "Acme",
+      pageSlug: "acme",
+      link: "https://acme.example.com/verify/t",
+      idempotencyKey,
+    });
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  test.each([
+    ["an e-mail that is taken", taken, "sent"],
+    ["a bad request", refusal(422, "validation_error"), "refused"],
+    ["a spent quota", refusal(429, "daily_quota_exceeded"), "refused"],
+    ["a repeat still in progress", inProgress, "refused"],
+    ["the service's own error", refusal(500, "application_error"), "lost"],
+    ["a failure by another name", refusal(503, "validation_error"), "lost"],
+    ["an error page", answer(502, "<html>"), "lost"],
+    ["an error without a status", answer(422, '{"name":"x"}'), "lost"],
+    ["a request that breaks", lost, "lost"],
+    ["an answer cut short", answer(200, '{"id":'), "lost"],
+  ])("tells what came of %s", async (_, respond, outcome) => {
+    vi.stubGlobal("fetch", vi.fn(respond));
+
+    expect(await subscribe()).toBe(outcome);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ["lost, then taken", lost, taken, "sent"],
+    ["a 502, then taken", answer(502, "<html>"), taken, "sent"],
+    ["lost, then still in progress", lost, inProgress, "sent"],
+    ["lost, then refused", lost, refusal(429, "rate_limit_exceeded"), "lost"],
+    ["lost twice", lost, lost, "lost"],
+    ["a 500 twice", answer(500, "{}"), answer(500, "{}"), "lost"],
+  ])("a keyed e-mail, %s", async (_, first, second, outcome) => {
+    const tries = vi
+      .fn<typeof fetch>()
+      .mockImplementationOnce(first)
+      .mockImplementationOnce(second);
+    vi.stubGlobal("fetch", tries);
+
+    expect(await subscribe(() => "key")).toBe(outcome);
+    expect(tries).toHaveBeenCalledTimes(2);
+    const [one, two] = tries.mock.calls.map(([, init]) => init);
+    expect(new Headers(one?.headers).get("idempotency-key")).toBe("key");
+    expect(new Headers(two?.headers).get("idempotency-key")).toBe("key");
+    expect(two?.body).toBe(one?.body);
+  });
+
+  test("an e-mail that lacks a setting is not handed over", async () => {
+    vi.stubEnv("EMAIL_SUBSCRIBERS_ADDRESS", "");
+    vi.stubGlobal("fetch", vi.fn());
+
+    await expect(subscribe()).rejects.toThrow("EMAIL_SUBSCRIBERS_ADDRESS");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
 describe("EmailClient.sendPageUpdate - idempotency & chunking", () => {
   let client: EmailClient;
   let batchSend: MockInstance;

@@ -130,7 +130,7 @@ describe("an e-mail that needs a missing setting", () => {
     const { client, send, batch, logged } = emailClient();
     vi.spyOn(console, "log").mockImplementation(() => {});
 
-    await client.sendPageSubscription(subscription);
+    await unlessUnconfigured(() => client.sendPageSubscription(subscription))();
     await client.sendPageUpdate(update);
     const result = await client.sendPageUpdateBatch({
       ...update,

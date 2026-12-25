@@ -6,18 +6,21 @@ import { createTRPCClient } from "@trpc/client";
 import { createTRPCContext } from "@trpc/tanstack-react-query";
 import { useState } from "react";
 
+import { retryRead } from "./retry";
 import { endingLink, sentryLoggerLink } from "./shared";
 
 export const { TRPCProvider, useTRPC, useTRPCClient } =
   createTRPCContext<StatusPageAppRouter>();
 
-function makeQueryClient() {
+export function makeQueryClient() {
   return new QueryClient({
     defaultOptions: {
       queries: {
         // With SSR, we usually want to set some default staleTime
         // above 0 to avoid refetching immediately on the client
         staleTime: 60 * 1000,
+        // a server render asks once, as TanStack does by default
+        retry: typeof window === "undefined" ? false : retryRead,
       },
     },
   });

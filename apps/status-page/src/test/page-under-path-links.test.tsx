@@ -60,6 +60,7 @@ const { default: VerifyPage } =
   await import("@/app/(status-page)/[domain]/[locale]/(public)/verify/[token]/page");
 const { Client } =
   await import("@/app/(status-page)/[domain]/[locale]/(public)/client");
+const { BoardFooter } = await import("@/components/nav/board-footer");
 const { Footer } = await import("@/components/nav/footer");
 const { Header } = await import("@/components/nav/header");
 const { StatusPageProvider } =
@@ -145,6 +146,7 @@ function makePage(overrides: Record<string, unknown> = {}) {
     monitors: [monitor],
     statusReports: [report],
     maintenances: [maintenance],
+    readAt: new Date(),
     ...overrides,
   };
 }
@@ -257,10 +259,14 @@ function render(
 
 /** Where each link of this host leads from `path`, relative ones resolved. */
 function links(html: string, path: string) {
-  return [...html.matchAll(/\shref="([^"]*)"/g)]
-    .map(([, href]) => new URL(href.replaceAll("&amp;", "&"), ORIGIN + path))
-    .filter((url) => url.origin === ORIGIN)
-    .map((url) => url.pathname);
+  return (
+    [...html.matchAll(/\shref="([^"]*)"/g)]
+      .map(([, href]) => new URL(href.replaceAll("&amp;", "&"), ORIGIN + path))
+      .filter((url) => url.origin === ORIGIN)
+      .map((url) => url.pathname)
+      // static files are served at the host's root whatever the page's path
+      .filter((pathname) => !pathname.startsWith("/assets/"))
+  );
 }
 
 const underPath = (pathname: string) =>
@@ -281,20 +287,29 @@ describe("every link of a page under a path stays under it", () => {
   it("home, with a report", () => {
     expectLinks("/en", render("/en", <Client />), [
       "/en/events/report/7",
-      "/en/events/maintenance/5",
-      "/en/monitors/3",
+      "/en/feed/rss",
       "/en/events",
     ]);
   });
 
-  it("home, with a maintenance in the banner", () => {
+  it("home, with a maintenance running", () => {
     const page = makePage({
       openEvents: [
         { id: 5, type: "maintenance", name: "Upgrade", status: "info" },
       ],
+      maintenances: [{ ...maintenance, to: new Date("2999-01-01T00:00:00Z") }],
     });
     expectLinks("/en", render("/en", <Client />, { page }), [
       "/en/events/maintenance/5",
+    ]);
+  });
+
+  it("embedded home", () => {
+    expectLinks("/en", render("/en", <Client />, { search: "?embed" }), [
+      "/en/events/report/7",
+      "/en/events/maintenance/5",
+      "/en/monitors/3",
+      "/en/events",
     ]);
   });
 
@@ -312,13 +327,13 @@ describe("every link of a page under a path stays under it", () => {
   it("report", () => {
     const path = "/en/events/report/7";
     const html = render(path, <ReportPage />, { params: { id: "7" } });
-    expectLinks(path, html, ["/en/events/"]);
+    expectLinks(path, html, ["/en"]);
   });
 
   it("maintenance", () => {
     const path = "/en/events/maintenance/5";
     const html = render(path, <MaintenancePage />, { params: { id: "5" } });
-    expectLinks(path, html, ["/en/events/"]);
+    expectLinks(path, html, ["/en"]);
   });
 
   it("monitors and monitor", () => {
@@ -340,7 +355,9 @@ describe("every link of a page under a path stays under it", () => {
   it("manage", () => {
     const path = "/en/manage/tok";
     const html = render(path, <ManagePage />, { params: { token: "tok" } });
-    expectLinks(path, html, ["/en/"]);
+    // the drawn page has no link of its own: the header carries them
+    expect(html).toContain("Which notices to get");
+    expect(links(html, path)).toEqual([]);
   });
 
   it("unsubscribe", () => {
@@ -348,19 +365,16 @@ describe("every link of a page under a path stays under it", () => {
     const html = render(path, <UnsubscribePage />, {
       params: { token: "tok" },
     });
-    expectLinks(path, html, ["/en/"]);
+    expectLinks(path, html, ["/en"]);
   });
 
   it("header", () => {
-    expectLinks("/en", render("/en", <Header />), [
-      "/en",
-      "/en/events",
-      "/en/monitors",
-    ]);
+    expectLinks("/en", render("/en", <Header />), ["/en", "/en/events"]);
   });
 
   it("footer", () => {
     expectLinks("/en", render("/en", <Footer />), []);
+    expectLinks("/en", render("/en", <BoardFooter />), []);
   });
 });
 

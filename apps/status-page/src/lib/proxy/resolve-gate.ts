@@ -3,6 +3,7 @@ import {
   evaluateMarkdownGate,
   type MarkdownGateResult,
 } from "@openstatus/services/page-access";
+import { getPublicStatusPageGate } from "@openstatus/services/public-status-page";
 
 import { auth } from "@/lib/auth";
 import { createProtectedCookieKey } from "@/lib/protected";
@@ -11,8 +12,6 @@ import { trpc } from "@/lib/trpc/server";
 
 export type GatePage = {
   accessType: Page["accessType"];
-  authEmailDomains: string[] | null;
-  allowedIpRanges: string[] | null;
   slug: string;
 };
 
@@ -42,12 +41,17 @@ export async function resolveGate(args: {
           }),
         )
       : false;
+  // The page a visitor is sent carries no allow list: read them here.
+  const lists =
+    page.accessType === "email-domain" || page.accessType === "ip-restriction"
+      ? await getPublicStatusPageGate({ input: { slug: page.slug } })
+      : null;
   return evaluateMarkdownGate({
     accessType: page.accessType,
     passwordAuthorized,
     authEmail: session?.user?.email,
-    authEmailDomains: page.authEmailDomains,
+    authEmailDomains: lists?.authEmailDomains ?? null,
     clientIp,
-    allowedIpRanges: page.allowedIpRanges,
+    allowedIpRanges: lists?.allowedIpRanges ?? null,
   });
 }

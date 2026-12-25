@@ -1546,6 +1546,42 @@ describe("componentImpacts", () => {
     };
   }
 
+  describe("getUptime - a component created inside the window", () => {
+    const data = [3, 2, 1].map((ago) => createStatusData(ago, 1));
+    const createdAt = hoursAfter(dayStartUTC(2), 12);
+    // six hours down on the last day of the window
+    const outage = createImpactEvent(
+      1,
+      dayStartUTC(1),
+      hoursAfter(dayStartUTC(1), 6),
+      [
+        {
+          from: dayStartUTC(1),
+          to: hoursAfter(dayStartUTC(1), 6),
+          impact: "major_outage",
+        },
+      ],
+    );
+    const uptime = (type: "static" | "monitor") =>
+      getUptime({
+        data,
+        events: [outage],
+        barType: "manual",
+        cardType: "manual",
+        component: { type, createdAt },
+      });
+
+    it("counts from its creation, not the days before", () => {
+      // 6 of the 12 + 24 hours since it was created
+      expect(uptime("static")).toBe("83.333%");
+    });
+
+    it("counts every day for one whose past is measured", () => {
+      // 6 of 72 hours
+      expect(uptime("monitor")).toBe("91.666%");
+    });
+  });
+
   describe("getUptime - manual mode weighting", () => {
     const day = dayStartUTC(1);
     const dayData = [createStatusData(1, 1)];

@@ -689,6 +689,51 @@ describe("account and status page mail", () => {
     expect(html).not.toContain("every status report");
   });
 
+  const HOUR_MS = 60 * 60 * 1000;
+  const DAY_MS = 24 * HOUR_MS;
+
+  test.each([
+    [undefined, "7 days", "7 dias"],
+    [7 * DAY_MS, "7 days", "7 dias"],
+    [3 * DAY_MS + 5 * HOUR_MS, "3 days", "3 dias"],
+    [DAY_MS, "1 day", "1 dia"],
+    [DAY_MS - 1, "23 hours", "23 horas"],
+    [5 * HOUR_MS, "5 hours", "5 horas"],
+    [HOUR_MS, "1 hour", "1 hora"],
+    [HOUR_MS / 2, "less than an hour", "menos de 1 hora"],
+  ])(
+    "page subscription says how long its link works (%s ms)",
+    async (linkTermMs, en, pt) => {
+      const link = "https://acme.openstatus.dev/verify/t";
+      const inEnglish = await render(
+        <PageSubscriptionEmail
+          page="Acme"
+          link={link}
+          linkTermMs={linkTermMs}
+        />,
+      );
+      expect(inEnglish).toContain(
+        `Just confirm on the page. The link is valid for ${en}.`,
+      );
+      expect(inEnglish).toContain(
+        `this status page. The link is valid for ${en}.`,
+      );
+
+      const inPortuguese = await render(
+        <PageSubscriptionEmail
+          page="Acme"
+          link={link}
+          locale="pt"
+          linkTermMs={linkTermMs}
+        />,
+      );
+      expect(inPortuguese).toContain(
+        `Falta só confirmar na página. O link vale por ${pt}.`,
+      );
+      expect(inPortuguese).toContain(`de status. O link vale por ${pt}.`);
+    },
+  );
+
   test("one-time links appear once, on the CTA only", async () => {
     const link = "https://acme.openstatus.dev/verify/t";
     for (const el of [

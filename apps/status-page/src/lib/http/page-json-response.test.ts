@@ -5,7 +5,13 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 // real; only the data sources around them are stubbed.
 const state = vi.hoisted(() => ({
   page: null as Record<string, unknown> | null,
+  // what only the server reads; the page payload never carries it
+  allowLists: {} as {
+    authEmailDomains?: string[];
+    allowedIpRanges?: string[];
+  },
   passwordAuthorized: false,
+  databaseDown: false,
   sessionEmail: null as string | null,
   requestHeaders: new Headers(),
 }));
@@ -16,8 +22,15 @@ vi.mock("next/headers", () => ({
 }));
 
 vi.mock("@openstatus/services/public-status-page", () => ({
-  getPublicStatusPageIndexing: async ({ input }: { input: { slug: string } }) =>
-    state.page && input.slug === "acme" ? { slug: "acme" } : null,
+  getPublicStatusPageIndexing: async ({
+    input,
+  }: {
+    input: { slug: string };
+  }) => {
+    if (state.databaseDown) throw new Error("fetch failed");
+    return state.page && input.slug === "acme" ? { slug: "acme" } : null;
+  },
+  getPublicStatusPageGate: async () => state.allowLists,
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -55,8 +68,6 @@ function makePage(overrides: Record<string, unknown> = {}) {
     defaultTimezone: "UTC",
     status: "success",
     accessType: "public",
-    authEmailDomains: null,
-    allowedIpRanges: null,
     updatedAt: new Date("2026-06-19T11:00:00.000Z"),
     trackers: [
       {
@@ -98,7 +109,9 @@ function call(
 
 beforeEach(() => {
   state.page = makePage();
+  state.allowLists = {};
   state.passwordAuthorized = false;
+  state.databaseDown = false;
   state.sessionEmail = null;
 });
 
@@ -192,10 +205,8 @@ describe.each([
   });
 
   test("email-domain page: 403 without a session on an allowed domain", async () => {
-    state.page = makePage({
-      accessType: "email-domain",
-      authEmailDomains: ["acme.com"],
-    });
+    state.page = makePage({ accessType: "email-domain" });
+    state.allowLists = { authEmailDomains: ["acme.com"] };
     await expectDenied(await call(handler, [...path]), 403);
 
     state.sessionEmail = "eve@example.com";
@@ -206,10 +217,8 @@ describe.each([
   });
 
   test("ip-restricted page: 403 outside the range", async () => {
-    state.page = makePage({
-      accessType: "ip-restriction",
-      allowedIpRanges: ["10.0.0.0/8"],
-    });
+    state.page = makePage({ accessType: "ip-restriction" });
+    state.allowLists = { allowedIpRanges: ["10.0.0.0/8"] };
     await expectDenied(
       await call(handler, [...path], {
         headers: { "x-forwarded-for": "203.0.113.9" },
@@ -217,5 +226,26 @@ describe.each([
       403,
     );
     await expectDenied(await call(handler, [...path]), 403);
+
+    expectPrivate(
+      await call(handler, [...path], {
+        headers: { "x-forwarded-for": "10.1.2.3" },
+      }),
+    );
   });
 });
+
+test.each([
+  ["/api/status", getStatus],
+  ["/api/v2", getV2],
+])(
+  "%s answers 503, kept by nobody, while nothing can be read",
+  async (_, handler) => {
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    state.databaseDown = true;
+    const res = await call(handler, ["summary.json"]);
+    expect(res.status).toBe(503);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await res.json()).toEqual({ error: "Service Unavailable" });
+  },
+);

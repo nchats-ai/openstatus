@@ -154,13 +154,13 @@ describe("generateOverview", () => {
   test("showUptime=false renders current status instead of percentage", () => {
     const off = generateOverview(overview, components, BASE, false);
     // last fixture day is "info" → Maintenance; percentage must not appear
-    expect(off).toContain("**laser pointer tracker** — Maintenance");
+    expect(off).toContain("**laser pointer tracker** — Under maintenance");
     expect(off).not.toContain("97.8%");
   });
 
   test("legend lists every status in severity order", () => {
     expect(md).toContain(
-      "Legend: `+` Operational · `~` Degraded · `x` Outage · `=` Maintenance · `.` No data",
+      "Legend: `+` Operational · `~` Degraded · `x` Major outage · `=` Under maintenance · `.` No data",
     );
   });
 });
@@ -454,7 +454,7 @@ describe("withPoweredBy", () => {
 describe("statusLabel mapping", () => {
   test("component + report statuses", () => {
     expect(statusLabel("success")).toBe("Operational");
-    expect(statusLabel("error")).toBe("Outage");
+    expect(statusLabel("error")).toBe("Major outage");
     expect(statusLabel("investigating")).toBe("Investigating");
     expect(statusLabel("resolved")).toBe("Resolved");
   });
@@ -519,7 +519,7 @@ describe("generateReport", () => {
   });
 
   test("each update lists its own impact, operational shown explicitly", () => {
-    expect(md).toContain("affects: API (degraded performance)");
+    expect(md).toContain("affects: API (degraded)");
     expect(md).toContain("affects: API (major outage)");
     expect(md).toContain("affects: API (operational)");
   });

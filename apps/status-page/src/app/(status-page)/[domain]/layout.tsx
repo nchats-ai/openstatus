@@ -4,7 +4,13 @@ import { Toaster } from "@openstatus/ui/components/ui/sonner";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { defaultMetadata, ogMetadata, twitterMetadata } from "@/app/metadata";
+import {
+  defaultMetadata,
+  ogMetadata,
+  pageIcons,
+  previewImages,
+  twitterMetadata,
+} from "@/app/metadata";
 import { ThemeStyles } from "@/components/content/theme/styles";
 import { PasswordWrapper } from "@/components/password-wrapper";
 import {
@@ -97,6 +103,8 @@ export async function generateMetadata({
 
   if (!page) return notFound();
 
+  const images = previewImages(page.customDomain);
+
   return {
     ...defaultMetadata,
     title: {
@@ -108,24 +116,30 @@ export async function generateMetadata({
     robots: page?.allowIndex
       ? { index: true, follow: true }
       : { index: false, follow: false },
-    icons: page?.icon?.toLowerCase().endsWith(".svg")
-      ? { icon: { url: page.icon, type: "image/svg+xml" } }
-      : page?.icon,
+    // a page's own icon takes the tab; the home screen keeps the product's
+    icons: page.icon
+      ? {
+          ...pageIcons,
+          icon: page.icon.toLowerCase().endsWith(".svg")
+            ? { url: page.icon, type: "image/svg+xml" }
+            : page.icon,
+        }
+      : pageIcons,
     alternates: statusPageAlternates({
       slug: page.slug,
       customDomain: page.customDomain,
     }),
     twitter: {
       ...twitterMetadata,
-      images: [`/api/og/page?slug=${page?.slug}`],
       title: page?.title,
       description: page?.description,
+      images,
     },
     openGraph: {
       ...ogMetadata,
-      images: [`/api/og/page?slug=${page?.slug}`],
       title: page?.title,
       description: page?.description,
+      images,
     },
   };
 }

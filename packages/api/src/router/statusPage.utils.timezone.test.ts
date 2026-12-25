@@ -105,3 +105,88 @@ describe("getUptime in a time zone", () => {
     expect(uptime()).toBe("100%");
   });
 });
+
+describe("days before a static component was created", () => {
+  const dates = ["2026-10-14", "2026-10-15", "2026-10-16"];
+
+  // 12:00 on 2026-10-15 in Tokyo
+  const component = {
+    type: "static" as const,
+    createdAt: new Date("2026-10-15T03:00:00.000Z"),
+  };
+
+  function days(
+    args: Partial<Parameters<typeof setDataByType>[0]> = {},
+  ): ReturnType<typeof setDataByType> {
+    return setDataByType({
+      events: [],
+      data: dates.map((date) => bucket(date, 1)),
+      cardType: "manual",
+      barType: "manual",
+      timeZone: "Asia/Tokyo",
+      component,
+      ...args,
+    });
+  }
+
+  const statuses = (result: ReturnType<typeof setDataByType>) =>
+    result.map((d) => [d.bar[0].status, d.card[0].status]);
+
+  const empty = ["empty", "empty"];
+  const operational = ["success", "success"];
+
+  it("has no data before the day of creation", () => {
+    expect(statuses(days())).toEqual([empty, operational, operational]);
+  });
+
+  it("ends the days in the page's time zone", () => {
+    // 05:00 on 2026-10-16 in Tokyo, still 2026-10-15 in UTC
+    const late = {
+      ...component,
+      createdAt: new Date("2026-10-15T20:00:00.000Z"),
+    };
+    expect(statuses(days({ component: late }))).toEqual([
+      empty,
+      empty,
+      operational,
+    ]);
+    expect(statuses(days({ component: late, timeZone: "UTC" }))).toEqual([
+      empty,
+      operational,
+      operational,
+    ]);
+  });
+
+  it("always shows a report published before the creation", () => {
+    const report: Event = {
+      id: 1,
+      name: "report",
+      from: new Date("2026-10-14T01:00:00.000Z"),
+      to: new Date("2026-10-14T02:00:00.000Z"),
+      type: "report",
+      status: "success",
+    };
+    const [before] = days({ events: [report] });
+    expect(before.bar[0].status).toBe("degraded");
+    expect(before.card[0].status).toBe("degraded");
+    expect(before.events).toHaveLength(1);
+  });
+
+  it("keeps every day without a creation date", () => {
+    const undated = { ...component, createdAt: null };
+    expect(statuses(days({ component: undated }))).toEqual([
+      operational,
+      operational,
+      operational,
+    ]);
+  });
+
+  it("leaves monitor components alone", () => {
+    const monitor = { ...component, type: "monitor" as const };
+    expect(statuses(days({ component: monitor }))).toEqual([
+      operational,
+      operational,
+      operational,
+    ]);
+  });
+});

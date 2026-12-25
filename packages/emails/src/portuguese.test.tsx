@@ -58,6 +58,39 @@ describe("emails of a Portuguese page", () => {
     );
   });
 
+  test.each([
+    [
+      "en",
+      "Once confirmed, you get email updates about: Web app, API. The link is valid for 7 days.",
+    ],
+    [
+      "pt",
+      "Depois de confirmar, você recebe por e-mail as atualizações de: Web app, API. O link vale por 7 dias.",
+    ],
+  ])("confirm subscription to some services, %s", async (locale, sentence) => {
+    const body = await text(
+      <PageSubscriptionEmail
+        page="Acme"
+        link="https://status.example.com/verify/t"
+        locale={locale}
+        components={["Web app", "API"]}
+      />,
+    );
+    expect(body.replace(/\s+/g, " ")).toContain(sentence);
+  });
+
+  test("a service's name is text, not markup", async () => {
+    const html = await render(
+      <PageSubscriptionEmail
+        page="Acme"
+        link="https://status.example.com/verify/t"
+        components={['<a href="https://evil.example">API</a>']}
+      />,
+    );
+    expect(html).not.toContain('<a href="https://evil.example">');
+    expect(html).toContain("&lt;a href=");
+  });
+
   test("incident update, with its footer", async () => {
     const body = await text(<PageUpdateEmail {...update} locale="pt" />);
     for (const expected of [

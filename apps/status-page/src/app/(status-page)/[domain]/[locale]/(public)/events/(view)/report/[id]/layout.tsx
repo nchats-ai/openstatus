@@ -1,21 +1,35 @@
 import type { Metadata } from "next";
+import type { Locale } from "next-intl";
 import { notFound } from "next/navigation";
 
 import { statusPageAlternatesMetadata } from "@/lib/alternates-metadata";
+import { notFoundTitle } from "@/lib/not-found-title";
 import { HydrateClient, getQueryClient, trpc } from "@/lib/trpc/server";
 
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ id: string; domain: string }>;
+  params: Promise<{ id: string; domain: string; locale: Locale }>;
 }): Promise<Metadata> {
-  const { id, domain } = await params;
+  const { id, domain, locale } = await params;
   const numericId = Number(id);
-  if (Number.isNaN(numericId)) return {};
-  return statusPageAlternatesMetadata({
-    domain,
-    path: `/events/report/${numericId}`,
+  if (Number.isNaN(numericId)) return { title: await notFoundTitle(locale) };
+  const queryClient = getQueryClient();
+  const reportQuery = trpc.statusPage.getReport.queryOptions({
+    id: numericId,
+    slug: domain,
   });
+  // a failed read leaves the page's own title
+  await queryClient.prefetchQuery(reportQuery);
+  const event = queryClient.getQueryData(reportQuery.queryKey);
+  if (event === null) return { title: await notFoundTitle(locale) };
+  return {
+    ...(await statusPageAlternatesMetadata({
+      domain,
+      path: `/events/report/${numericId}`,
+    })),
+    ...(event ? { title: event.title } : {}),
+  };
 }
 
 export default async function Layout({

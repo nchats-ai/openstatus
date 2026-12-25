@@ -27,10 +27,7 @@ import {
   type PasswordAttemptLimiter,
   pageAccessCookieKey,
 } from "../../page-access";
-import {
-  hasPendingSubscriber,
-  upsertSelfSignupSubscriber,
-} from "../../page-subscriber";
+import { upsertSelfSignupSubscriber } from "../../page-subscriber";
 
 let workspaceId: number;
 
@@ -290,13 +287,6 @@ describe("password rate limit", () => {
       }
       await expect(
         upsertSelfSignupSubscriber({
-          input: { email: "a@acme.com", pageId: p.page.id },
-          visitor,
-          db: tx,
-        }),
-      ).rejects.toBeInstanceOf(UnauthorizedError);
-      await expect(
-        hasPendingSubscriber({
           input: { email: "a@acme.com", pageId: p.page.id },
           visitor,
           db: tx,

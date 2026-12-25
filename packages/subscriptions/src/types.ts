@@ -11,6 +11,10 @@ export interface Subscription {
   /** The page's default language, which its emails are written in. */
   pageLocale?: string;
   componentIds: number[]; // Empty = entire page
+  /** The names of `componentIds`, for a verification message to list. */
+  componentNames?: string[];
+  /** How long the confirmation link works from this send, for its message. */
+  linkTermMs?: number;
 
   // Only ONE identifier populated based on channelType
   channelType: "email" | "webhook" | "slack";

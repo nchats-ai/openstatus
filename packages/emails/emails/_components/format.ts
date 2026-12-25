@@ -118,6 +118,28 @@ export function formatElapsed(
   return `${Math.floor(h / 24)}d ${h % 24}h`;
 }
 
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+const underAnHour = {
+  en: "less than an hour",
+  "pt-BR": "menos de 1 hora",
+} satisfies Record<EmailLanguage, string>;
+
+/**
+ * "3 days", "1 hour": how long a link works, in whole days, or whole hours
+ * under a day, and never more than what is left.
+ */
+export function formatLinkTerm(ms: number, language: EmailLanguage): string {
+  if (ms < HOUR_MS) return underAnHour[language];
+  const [unit, size] =
+    ms < DAY_MS ? (["hour", HOUR_MS] as const) : (["day", DAY_MS] as const);
+  return new Intl.NumberFormat(language, {
+    style: "unit",
+    unit,
+    unitDisplay: "long",
+  }).format(Math.floor(ms / size));
+}
+
 export function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
 }

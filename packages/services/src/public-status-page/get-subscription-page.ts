@@ -33,7 +33,6 @@ export async function getPublicSubscriptionPage(args: {
   if (!workspace.data.limits["status-subscribers"]) {
     throw new ForbiddenError("Upgrade to use status subscribers");
   }
-  // Before the caller's pending check, whose message would hide this one.
   if (!page.subscriptionChannels.includes("email")) {
     throw new PreconditionFailedError(
       "This page does not accept email subscriptions.",

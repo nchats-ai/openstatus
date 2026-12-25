@@ -143,6 +143,19 @@ describe("statusPage over HTTP", () => {
     }
   });
 
+  test("no answer carries a page's allow lists", async () => {
+    for (const slug of [slugs["email-domain"], slugs["ip-restriction"]]) {
+      for (const path of ["get", "getLight", "getGate"]) {
+        const res = await httpCall(`statusPage.${path}`, { slug });
+        expect(res.status).toBe(200);
+        const body = await res.text();
+        expect(body).toContain(slug);
+        expect(body).not.toContain("acme.com");
+        expect(body).not.toContain("10.0.0.0");
+      }
+    }
+  });
+
   test("the right cookie or `pw` still gets the content", async () => {
     const slug = slugs.password;
     const viaCookie = await httpCall(

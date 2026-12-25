@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { withoutQueryParams } from "./query-error";
+import { isQueryError, withoutQueryParams } from "./query-error";
 
 const database = new Error("SQLITE_BUSY: database is locked");
 const query = Object.assign(
@@ -23,6 +23,14 @@ test("a failed query without a cause names nothing of it", () => {
     params: ["reader@example.com"],
   });
   expect(String(withoutQueryParams(bare))).toBe("Error: Database query failed");
+});
+
+test("a chain of causes that loops ends", () => {
+  const first = new Error("first");
+  first.cause = new Error("second", { cause: first });
+
+  expect(isQueryError(first)).toBe(false);
+  expect(withoutQueryParams(first)).toBe(first);
 });
 
 test("anything else is left as it is", () => {
