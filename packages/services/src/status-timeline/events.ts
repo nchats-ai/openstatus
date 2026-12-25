@@ -395,10 +395,10 @@ export function getEvents({
         return;
       }
 
-      const to =
-        lastUpdate?.status === "resolved" || lastUpdate?.status === "monitoring"
-          ? lastUpdate?.date
-          : null;
+      // A report in `monitoring` is still open, as in `getPageOverallStatus`:
+      // a component keeps the impact it was left with until an update clears
+      // it or the report is resolved.
+      const to = lastUpdate?.status === "resolved" ? lastUpdate.date : null;
 
       // derived from the open (current) impacts; legacy stays flat orange.
       // No open non-operational interval — including the empty-projection
@@ -457,6 +457,24 @@ export function getHighestPriorityStatus(
   if (item.ok > 0) return "success";
 
   return "empty";
+}
+
+/**
+ * A static component has no checks to tell how a day went, so a day that ended
+ * before it was created is "no data", not operational — unless an event was
+ * published for it on that day. `createdAt` null ⇒ every day counts.
+ */
+export function isDayWithoutData(
+  component: Pick<PageComponent, "type" | "createdAt">,
+  { end }: DayWindow,
+  dayEvents: Event[],
+): boolean {
+  return (
+    component.type === "static" &&
+    component.createdAt !== null &&
+    end <= component.createdAt.getTime() &&
+    dayEvents.length === 0
+  );
 }
 
 // worst report impact for one day; null = legacy event (no impact rows)

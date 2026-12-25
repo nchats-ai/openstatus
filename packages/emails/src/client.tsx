@@ -35,7 +35,7 @@ import WebhookEndpointDisabledEmail, {
 } from "../emails/webhook-endpoint-disabled";
 import type { WebhookEndpointDisabledProps } from "../emails/webhook-endpoint-disabled";
 import { env } from "./env";
-import { sendErrorText } from "./send-error";
+import { isRefusal, isStillInProgress, sendErrorText } from "./send-error";
 import {
   accountFrom,
   alertsFrom,
@@ -44,6 +44,7 @@ import {
   statusPageFrom,
 } from "./sender";
 import {
+  EmailSettingError,
   assertEmailSettings,
   logEmailSettingError,
   oneClickUnsubscribeHeaders,
@@ -100,6 +101,13 @@ function isRetryableSendError(error: { name: string }): boolean {
 export type PageUpdateBatchResult =
   | { ok: true }
   | { ok: false; code: string; retryable: boolean };
+
+/**
+ * What came of one send. `refused`: the service turned the e-mail down or was
+ * never asked, so it was not sent. `lost`: no answer says so, and it may have
+ * been.
+ */
+export type SendOutcome = "sent" | "refused" | "lost";
 
 // split an array into chunks of a given size.
 function chunk<T>(array: T[], size: number): T[][] {
@@ -460,38 +468,69 @@ export class EmailClient {
     }
   }
 
+  /**
+   * The reason of a send that failed is logged. Rejects only for a missing
+   * e-mail setting. A keyed message whose answer was lost is sent once more,
+   * which the provider drops if it has the first. That try taken, or still in
+   * progress, counts as sent; anything else leaves the answer lost.
+   */
   public async sendPageSubscription(
     req: PageSubscriptionProps & {
       to: string;
       token: string;
       pageSlug: string;
       customDomain?: string | null;
+      /** Keys the message, so the provider drops a repeat of it. */
+      idempotencyKey?: (message: object) => string;
     },
-  ) {
+  ): Promise<SendOutcome> {
     if (env.NODE_ENV === "development") {
       console.log(`Sending page subscription email to ${req.to}`);
-      return;
+      return "sent";
     }
 
     try {
       const html = await render(<PageSubscriptionEmail {...req} />);
-      const result = await this.client.emails.send({
+      const message = {
         from: statusPageFrom(req.page),
         subject: pageSubscriptionSubject(req.page, emailLanguage(req.locale)),
         to: req.to,
         headers: oneClickUnsubscribeHeaders(req, req.token),
         html,
-      });
-
-      if (!result.error) {
-        console.log("Sent page subscription email");
-        return;
+      };
+      if (!req.idempotencyKey) {
+        return this.outcomeOf(() => this.client.emails.send(message));
       }
 
-      throw result.error;
+      const options = { idempotencyKey: req.idempotencyKey(message) };
+      const send = () => this.client.emails.send(message, options);
+      const first = await this.outcomeOf(send);
+      if (first !== "lost") return first;
+      // a no to the second try does not say what came of the first
+      const second = await this.outcomeOf(send, true);
+      return second === "refused" ? "lost" : second;
     } catch (err) {
+      if (err instanceof EmailSettingError) throw err;
       console.error("Error sending page subscription", sendErrorText(err));
+      return "refused";
     }
+  }
+
+  /** What one try at a page subscription says. */
+  private async outcomeOf(
+    send: () => Promise<{ error: unknown }>,
+    isSecondTry = false,
+  ): Promise<SendOutcome> {
+    const { error } = await send().catch((error: unknown) => ({ error }));
+    if (!error) {
+      console.log("Sent page subscription email");
+      return "sent";
+    }
+
+    console.error("Error sending page subscription", sendErrorText(error));
+    // our own first try is what the service is busy with, so it has the message
+    if (isSecondTry && isStillInProgress(error)) return "sent";
+    return isRefusal(error) ? "refused" : "lost";
   }
 
   public async sendStatusPageMagicLink(

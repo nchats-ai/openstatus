@@ -1,3 +1,4 @@
+import { withoutQueryParams } from "@openstatus/utils/src/query-error";
 import { after } from "next/server.js";
 
 /**
@@ -11,7 +12,7 @@ export function createAfterResponse(label: string) {
       try {
         await task();
       } catch (err) {
-        console.warn(`${label} failed`, err);
+        console.warn(`${label} failed`, withoutQueryParams(err));
       }
     };
     try {

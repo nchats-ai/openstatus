@@ -67,7 +67,7 @@ afterAll(async () => {
 });
 
 test("a visitor subscribing and verifying is counted for the page's workspace, without a profile", async () => {
-  const result = await caller().statusPage.subscribe({
+  await caller().statusPage.subscribe({
     slug,
     email: "visitor@example.com",
     subscribeComponents: false,
@@ -85,7 +85,7 @@ test("a visitor subscribing and verifying is counted for the page's workspace, w
   });
 
   const row = await db.query.pageSubscriber.findFirst({
-    where: eq(pageSubscriber.id, result?.id ?? -1),
+    where: eq(pageSubscriber.email, "visitor@example.com"),
   });
   await caller().statusPage.verifyEmail({ slug, token: row?.token ?? "" });
 

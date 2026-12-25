@@ -5,3 +5,5 @@ export {
   statusPageUrl,
   unlessUnconfigured,
 } from "@openstatus/emails/src/settings";
+export { SendAnswerLostError } from "@openstatus/emails/src/send-error";
+export { VERIFICATION_LINK_MS } from "@openstatus/emails/src/verification-link";

@@ -11,13 +11,16 @@ import {
   selectWorkspaceSchema,
   timeZoneSchema,
 } from "@openstatus/db/src/schema";
+import { NotFoundError } from "@openstatus/services";
 import { countsRuns } from "@openstatus/services/frozen-uptime";
 import { getStatusUpdateTypes } from "@openstatus/services/page";
 import {
   getSubscriberByToken,
-  hasPendingSubscriber,
+  maskEmail,
+  sendOrExpireLink,
   sendSubscriberVerification,
   unsubscribeSubscriber,
+  VerificationExpiredError,
   updateSubscriberScope,
   upsertSelfSignupSubscriber,
   verifySelfSignupSubscriber,
@@ -42,8 +45,10 @@ import { endOfDay, startOfDay, subDays } from "date-fns";
 import { after } from "next/server.js";
 import { z } from "zod";
 
+import { createAfterResponse } from "../lib/after-response";
 import { visitorFromCtx } from "../lib/page-access";
 import { pagePasswordRateLimit } from "../lib/page-password-rate-limit";
+import { refusal } from "../lib/refusal";
 import { toTRPCError } from "../service-adapter";
 import { cachedPipe } from "../tb-cache";
 import { createTRPCRouter, publicProcedure } from "../trpc";
@@ -69,6 +74,8 @@ import {
   getStatusProcedure,
   getUptimeProcedure,
 } from "./tinybird";
+
+const sendAfterResponse = createAfterResponse("subscriber verification e-mail");
 
 // Matches the status page's client staleTime; every viewer shares one read.
 const PUBLIC_STATUS_TTL = 60;
@@ -115,6 +122,16 @@ function monitorMetricsProcedures(
     ),
   };
 }
+
+/** Stored, an empty list means every service: the opposite of choosing none. */
+const choosesAService = (input: {
+  subscribeComponents: boolean;
+  pageComponents: number[];
+}) => !input.subscribeComponents || input.pageComponents.length > 0;
+const NO_SERVICE_CHOSEN = {
+  message: "Choose at least one service",
+  path: ["pageComponents"],
+};
 
 // NOTE: publicProcedure is used to get the status page
 // TODO: improve performance of SQL query (make a single query with joins)
@@ -622,6 +639,7 @@ export const statusPageRouter = createTRPCRouter({
         pageComponents: publicPageComponents.map(withoutPrivateMonitor),
         pageComponentGroups: _page.pageComponentGroups,
         whiteLabel,
+        readAt: new Date(),
       });
     }),
 
@@ -708,7 +726,13 @@ export const statusPageRouter = createTRPCRouter({
     .query(async (opts) => {
       if (!opts.input.slug) return null;
 
-      return getPublicStatusPageGate({ input: { slug: opts.input.slug } });
+      const gate = await getPublicStatusPageGate({
+        input: { slug: opts.input.slug },
+      });
+      if (!gate) return null;
+      // Anyone can call this: the allow lists stay on the server.
+      const { authEmailDomains: _d, allowedIpRanges: _r, ...visible } = gate;
+      return visible;
     }),
 
   getMaintenance: publicProcedure
@@ -868,6 +892,7 @@ export const statusPageRouter = createTRPCRouter({
           cardType: effectiveCardType,
           barType: effectiveBarType,
           timeZone,
+          component: c,
         });
         const uptime = getUptime({
           data: filledData,
@@ -878,6 +903,7 @@ export const statusPageRouter = createTRPCRouter({
           privateLocationOnly:
             c.monitor != null && privateOnlyMonitorIds.has(c.monitor.id),
           heartbeat: c.monitor?.jobType === "heartbeat",
+          component: c,
         });
 
         return {
@@ -1086,12 +1112,14 @@ export const statusPageRouter = createTRPCRouter({
 
   subscribe: publicProcedure
     .input(
-      z.object({
-        slug: z.string().toLowerCase(),
-        email: z.email(),
-        subscribeComponents: z.boolean(),
-        pageComponents: z.array(z.number().int().positive()),
-      }),
+      z
+        .object({
+          slug: z.string().toLowerCase(),
+          email: z.email(),
+          subscribeComponents: z.boolean(),
+          pageComponents: z.array(z.number().int().positive()),
+        })
+        .refine(choosesAService, NO_SERVICE_CHOSEN),
     )
     .mutation(async (opts) => {
       if (!opts.input.slug) return null;
@@ -1110,22 +1138,6 @@ export const statusPageRouter = createTRPCRouter({
         });
       }
 
-      // Guard against email spam: reject if a pending (unverified, unexpired) subscription exists
-      const isPending = await callVisitorVerb(() =>
-        hasPendingSubscriber({
-          input: { email: opts.input.email, pageId: _page.id },
-          // gated by `getPublicSubscriptionPage` above
-          visitor: null,
-        }),
-      );
-      if (isPending) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message:
-            "A confirmation link was already sent. Please check your email or wait until it expires to request a new one.",
-        });
-      }
-
       const subscription = await callVisitorVerb(() =>
         upsertSelfSignupSubscriber({
           input: {
@@ -1139,26 +1151,25 @@ export const statusPageRouter = createTRPCRouter({
         }),
       );
 
-      // Already verified — no need to send another verification email
-      if (subscription.acceptedAt) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "Email already subscribed",
+      // One answer for every address, and the e-mail goes after it: neither
+      // the answer nor the send's duration tells a stranger who is subscribed.
+      if (subscription.sendLink) {
+        sendAfterResponse(() =>
+          sendOrExpireLink({
+            link: subscription,
+            send: () =>
+              sendSubscriberVerification({ subscriber: subscription }),
+          }),
+        );
+        trackVisitorEvent(Events.SubscribePage, {
+          workspaceId: _page.workspaceId,
+          slug: opts.input.slug,
+          pageId: _page.id,
+          components: opts.input.subscribeComponents,
         });
       }
 
-      await callVisitorVerb(() =>
-        sendSubscriberVerification({ subscriber: subscription }),
-      );
-
-      trackVisitorEvent(Events.SubscribePage, {
-        workspaceId: _page.workspaceId,
-        slug: opts.input.slug,
-        pageId: _page.id,
-        components: opts.input.subscribeComponents,
-      });
-
-      return { id: subscription.id };
+      return { success: true };
     }),
 
   getSubscriptionByToken: publicProcedure
@@ -1171,10 +1182,7 @@ export const statusPageRouter = createTRPCRouter({
       });
 
       if (!subscription) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Subscription not found",
-        });
+        throw refusal("NOT_FOUND", "not-found", "Subscription not found");
       }
 
       return subscription;
@@ -1182,12 +1190,14 @@ export const statusPageRouter = createTRPCRouter({
 
   updateSubscription: publicProcedure
     .input(
-      z.object({
-        slug: z.string().toLowerCase(),
-        token: z.uuid(),
-        subscribeComponents: z.boolean(),
-        pageComponents: z.array(z.number().int().positive()),
-      }),
+      z
+        .object({
+          slug: z.string().toLowerCase(),
+          token: z.uuid(),
+          subscribeComponents: z.boolean(),
+          pageComponents: z.array(z.number().int().positive()),
+        })
+        .refine(choosesAService, NO_SERVICE_CHOSEN),
     )
     .mutation(async (opts) => {
       if (!opts.input.slug) return null;
@@ -1203,13 +1213,10 @@ export const statusPageRouter = createTRPCRouter({
           },
         });
       } catch (error) {
-        if (error instanceof Error) {
-          const code = error.message.toLowerCase().includes("not found")
-            ? "NOT_FOUND"
-            : "BAD_REQUEST";
-          throw new TRPCError({ code, message: error.message });
+        if (error instanceof NotFoundError) {
+          throw refusal("NOT_FOUND", "not-found", error.message);
         }
-        throw error;
+        toTRPCError(error);
       }
 
       return { success: true };
@@ -1252,13 +1259,10 @@ export const statusPageRouter = createTRPCRouter({
         });
 
         if (!subscription) {
-          throw new TRPCError({
-            code: "NOT_FOUND",
-            message: "Subscription not found",
-          });
+          throw refusal("NOT_FOUND", "not-found", "Subscription not found");
         }
 
-        const { workspaceId, newlyVerified, ...result } = subscription;
+        const { workspaceId, newlyVerified } = subscription;
         // Only the first acceptance counts: reopening the link is not a
         // second verification.
         if (newlyVerified) {
@@ -1269,13 +1273,16 @@ export const statusPageRouter = createTRPCRouter({
           });
         }
 
-        return result;
+        // the page shows the address partly hidden, as its other pages do
+        return {
+          pageId: subscription.pageId,
+          email: subscription.email ? maskEmail(subscription.email) : null,
+        };
       } catch (error) {
-        if (error instanceof TRPCError) throw error;
-        if (error instanceof Error) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: error.message });
+        if (error instanceof VerificationExpiredError) {
+          throw refusal("BAD_REQUEST", "link-expired", error.message);
         }
-        throw error;
+        toTRPCError(error);
       }
     }),
 
@@ -1392,10 +1399,10 @@ export const statusPageRouter = createTRPCRouter({
         });
         return { success: true };
       } catch (error) {
-        if (error instanceof Error) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: error.message });
+        if (error instanceof NotFoundError) {
+          throw refusal("BAD_REQUEST", "not-found", error.message);
         }
-        throw error;
+        toTRPCError(error);
       }
     }),
 });

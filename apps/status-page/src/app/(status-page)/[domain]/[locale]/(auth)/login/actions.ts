@@ -1,7 +1,9 @@
 "use server";
 
-import { withoutQueryParams } from "@openstatus/utils/src/query-error";
-import { TRPCClientError } from "@trpc/client";
+import {
+  isQueryError,
+  withoutQueryParams,
+} from "@openstatus/utils/src/query-error";
 import { AuthError } from "next-auth";
 import { getExtracted } from "next-intl/server";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
@@ -33,11 +35,12 @@ export async function signInWithResendAction(formData: FormData) {
         }),
       );
     } catch (error) {
-      console.error("[SignIn] Email validation failed", error);
-      if (error instanceof TRPCClientError) {
-        return { success: false, error: error.message };
-      }
-      if (error instanceof Error) {
+      console.error(
+        "[SignIn] Email validation failed",
+        withoutQueryParams(error),
+      );
+      // a refusal says why; a failed query's message must not reach the browser
+      if (error instanceof Error && !isQueryError(error)) {
         return { success: false, error: error.message };
       }
       return {
@@ -65,10 +68,6 @@ export async function signInWithResendAction(formData: FormData) {
     if (e instanceof AuthError) {
       return { success: false, error: e.type };
     }
-    if (e instanceof Error) {
-      return { success: false, error: e.message };
-    }
-
     return {
       success: false,
       error: t("An unexpected error occurred during sign in"),

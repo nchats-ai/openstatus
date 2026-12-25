@@ -208,6 +208,87 @@ describe("getEvents lookback", () => {
   });
 });
 
+describe("getEvents report in monitoring", () => {
+  type Reports = Parameters<typeof getEvents>[0]["reports"];
+  type PageComponent = NonNullable<
+    Reports[number]["statusReportsToPageComponents"][number]["pageComponent"]
+  >;
+
+  function monitoringReport(
+    impact: "operational" | "degraded_performance" | null,
+  ): Reports {
+    const from = new Date(Date.now() - 2 * 3_600_000);
+    const at = new Date(Date.now() - 3_600_000);
+    const update = {
+      statusReportId: 1,
+      message: "",
+      createdAt: from,
+      updatedAt: from,
+    };
+    const rows = (updateId: number, value: ImpactInterval["impact"]) =>
+      impact === null
+        ? []
+        : [
+            {
+              statusReportUpdateId: updateId,
+              pageComponentId: 1,
+              impact: value,
+            },
+          ];
+    return [
+      {
+        id: 1,
+        title: "report",
+        status: "monitoring",
+        workspaceId: 1,
+        pageId: 1,
+        createdAt: from,
+        updatedAt: at,
+        statusReportsToPageComponents: [
+          { pageComponent: { id: 1 } as PageComponent },
+        ],
+        statusReportUpdates: [
+          {
+            ...update,
+            id: 1,
+            status: "investigating",
+            date: from,
+            statusReportUpdateToPageComponents: rows(1, "major_outage"),
+          },
+          {
+            ...update,
+            id: 2,
+            status: "monitoring",
+            date: at,
+            statusReportUpdateToPageComponents: rows(
+              2,
+              impact ?? "operational",
+            ),
+          },
+        ],
+      },
+    ];
+  }
+
+  const eventOf = (reports: Reports, pageComponentId?: number) =>
+    getEvents({ maintenances: [], incidents: [], reports, pageComponentId })[0];
+
+  test("stays open with the impact the component was left with", () => {
+    const event = eventOf(monitoringReport("degraded_performance"), 1);
+    expect(event).toMatchObject({ to: null, status: "degraded" });
+  });
+
+  test("no longer flags a component it has cleared", () => {
+    const event = eventOf(monitoringReport("operational"), 1);
+    expect(event).toMatchObject({ to: null, status: "success" });
+    expect(activeReportStatus(event ? [event] : [])).toBeUndefined();
+  });
+
+  test("stays open on the page when it has no impact rows", () => {
+    expect(eventOf(monitoringReport(null))?.to).toBeNull();
+  });
+});
+
 describe("getWorstVariant", () => {
   test("empty input is operational (success)", () => {
     expect(getWorstVariant([])).toBe("success");

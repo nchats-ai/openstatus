@@ -36,11 +36,12 @@ describe("FormSubscribeEmail", () => {
     const html = renderToStaticMarkup(
       <FormSubscribeEmail onSubmit={onSubmit} />,
     );
-    expect(html).toContain('placeholder="subscribe@me.com"');
+    expect(html).toMatch(/<input [^>]*type="email"/);
+    expect(html).toMatch(/<input [^>]*name="email"/);
     expect(html).toMatch(
-      /role="checkbox" aria-checked="false"[\s\S]*Subscribe to specific components/,
+      /role="checkbox" aria-checked="false"[\s\S]*Get notices of some services only/,
     );
-    expect(html).not.toContain("No components to subscribe to");
+    expect(html).not.toContain("Choose at least one service.");
   });
 });
 

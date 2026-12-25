@@ -1,4 +1,7 @@
-import type { PageComponentImpact } from "@openstatus/db/src/schema";
+import type {
+  PageComponent,
+  PageComponentImpact,
+} from "@openstatus/db/src/schema";
 import { impactToStatusType, worstImpact } from "@openstatus/db/src/schema";
 import {
   clipToCoverage,
@@ -16,6 +19,7 @@ import {
   getWorstVariant,
   heartbeatCoverageStart,
   isDateWithinEvent,
+  isDayWithoutData,
   mergedDowntimeMs,
   reportEventDayImpact,
   reportEventDayStatus,
@@ -168,6 +172,7 @@ export function setDataByType({
   cardType,
   barType,
   timeZone = "UTC",
+  component,
 }: {
   events: Event[];
   data: StatusData[];
@@ -175,6 +180,8 @@ export function setDataByType({
   barType: "absolute" | "dominant" | "manual";
   /** IANA zone whose calendar days the bars stand for */
   timeZone?: string;
+  /** whose days these are; its lifetime decides which of them have data */
+  component?: Pick<PageComponent, "type" | "createdAt">;
 }): UptimeData[] {
   // Helper functions moved inside to share inputs and avoid parameter passing
   function createEventSegments(
@@ -411,6 +418,15 @@ export function setDataByType({
 
     // Find events for this day
     const dayEvents = events.filter((event) => isDateWithinEvent(day, event));
+
+    if (component && isDayWithoutData(component, day, dayEvents)) {
+      return {
+        day: dayData.day,
+        events: [],
+        bar: createEmptyBarData(),
+        card: createEmptyCardData(),
+      };
+    }
 
     // Determine status override based on events
     const incidents = dayEvents.filter((e) => e.type === "incident");
@@ -658,6 +674,27 @@ export function setDataByType({
   });
 }
 
+/** The days the bars have data for, the creation day counted from then. */
+function daysWithData(
+  data: StatusData[],
+  events: Event[],
+  timeZone: string,
+  component: Pick<PageComponent, "type" | "createdAt"> | undefined,
+): DayWindow[] {
+  return data.flatMap((d) => {
+    const day = dayWindow(d.day, timeZone);
+    if (!component) return [day];
+    const dayEvents = events.filter((event) => isDateWithinEvent(day, event));
+    if (isDayWithoutData(component, day, dayEvents)) return [];
+    const created = component.createdAt?.getTime();
+    if (component.type !== "static" || !created) return [day];
+    if (created <= day.start || created >= day.end) return [day];
+    // or from an event of that day published for an earlier time
+    const from = Math.min(created, ...dayEvents.map((e) => e.from.getTime()));
+    return [{ start: Math.max(day.start, from), end: day.end }];
+  });
+}
+
 export function getUptime({
   data,
   events,
@@ -666,6 +703,7 @@ export function getUptime({
   privateLocationOnly = false,
   heartbeat = false,
   timeZone = "UTC",
+  component,
 }: {
   data: StatusData[];
   events: Event[];
@@ -677,6 +715,8 @@ export function getUptime({
   heartbeat?: boolean;
   /** IANA zone whose calendar days `data` is keyed by */
   timeZone?: string;
+  /** whose days these are; its lifetime decides which of them have data */
+  component?: Pick<PageComponent, "type" | "createdAt">;
 }): string {
   if (heartbeat && barType !== "manual") {
     const start = heartbeatCoverageStart(data, events, timeZone);
@@ -699,7 +739,7 @@ export function getUptime({
   if (barType === "manual" || cardType === "duration") {
     // Clamp event durations to the data lookback window to avoid
     // events outside the window producing negative uptime values.
-    const days = data.map((d) => dayWindow(d.day, timeZone));
+    const days = daysWithData(data, events, timeZone, component);
     const { segments: coverage, totalMs: total } = dayCoverage(days);
     if (total === 0) return "100%";
     const window: UptimeWindow = {

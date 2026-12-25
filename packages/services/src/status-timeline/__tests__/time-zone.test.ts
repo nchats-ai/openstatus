@@ -6,6 +6,7 @@ import {
   fillStatusDataFor45Days,
   fillStatusDataFor45DaysNoop,
   isDateWithinEvent,
+  isDayWithoutData,
   reportEventDayImpact,
   resolveDayStatus,
   type StatusData,
@@ -150,5 +151,51 @@ describe("probeDowntimeIntervals in a time zone", () => {
         weight: 1,
       },
     ]);
+  });
+});
+
+describe("isDayWithoutData", () => {
+  // 05:00 on 2026-10-16 in Tokyo, still 2026-10-15 in UTC
+  const component = {
+    type: "static" as const,
+    createdAt: at("2026-10-15T20:00:00.000Z"),
+  };
+  const tokyo = (date: string) => dayWindow(date, "Asia/Tokyo");
+
+  test("covers the days that ended before the creation", () => {
+    expect(isDayWithoutData(component, tokyo("2026-10-15"), [])).toBe(true);
+    expect(isDayWithoutData(component, tokyo("2026-10-16"), [])).toBe(false);
+    expect(isDayWithoutData(component, dayWindow("2026-10-15"), [])).toBe(
+      false,
+    );
+  });
+
+  test("counts a day that ends as the component is created", () => {
+    const midnight = {
+      ...component,
+      createdAt: at("2026-10-15T15:00:00.000Z"),
+    };
+    expect(isDayWithoutData(midnight, tokyo("2026-10-15"), [])).toBe(true);
+    expect(isDayWithoutData(midnight, tokyo("2026-10-16"), [])).toBe(false);
+  });
+
+  test("never hides a published event", () => {
+    const event = incident(
+      "2026-10-14T16:00:00.000Z",
+      "2026-10-14T16:30:00.000Z",
+    );
+    expect(isDayWithoutData(component, tokyo("2026-10-15"), [event])).toBe(
+      false,
+    );
+  });
+
+  test("needs a static component with a creation date", () => {
+    const day = tokyo("2026-10-01");
+    expect(isDayWithoutData({ ...component, createdAt: null }, day, [])).toBe(
+      false,
+    );
+    expect(isDayWithoutData({ ...component, type: "monitor" }, day, [])).toBe(
+      false,
+    );
   });
 });

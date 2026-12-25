@@ -1,37 +1,17 @@
-"use client";
+import type { Metadata } from "next";
+import type { Locale } from "next-intl";
+import { getExtracted } from "next-intl/server";
 
-import {
-  Status,
-  StatusContent,
-  StatusDescription,
-  StatusHeader,
-  StatusTitle,
-} from "@openstatus/ui/components/blocks/status-layout";
-import { useQuery } from "@tanstack/react-query";
-import { useParams } from "next/navigation";
-
-import { useTRPC } from "@/lib/trpc/client";
-
-export default function UnsubscribeLayout({
-  children,
+export async function generateMetadata({
+  params,
 }: {
-  children: React.ReactNode;
-}) {
-  const { domain } = useParams<{ domain: string }>();
-  const trpc = useTRPC();
-  const { data: page } = useQuery(
-    trpc.statusPage.get.queryOptions({ slug: domain }),
-  );
+  params: Promise<{ locale: Locale }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  const t = await getExtracted({ locale });
+  return { title: t("Unsubscribe") };
+}
 
-  if (!page) return null;
-
-  return (
-    <Status>
-      <StatusHeader>
-        <StatusTitle>{page.title}</StatusTitle>
-        <StatusDescription>{page.description}</StatusDescription>
-      </StatusHeader>
-      <StatusContent>{children}</StatusContent>
-    </Status>
-  );
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return children;
 }

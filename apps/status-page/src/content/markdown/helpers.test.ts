@@ -31,8 +31,8 @@ import {
 
 describe("statusLabel", () => {
   test("labels component and report statuses", () => {
-    expect(statusLabel("error")).toBe("Outage");
-    expect(statusLabel("info")).toBe("Maintenance");
+    expect(statusLabel("error")).toBe("Major outage");
+    expect(statusLabel("info")).toBe("Under maintenance");
     expect(statusLabel("identified")).toBe("Identified");
   });
 

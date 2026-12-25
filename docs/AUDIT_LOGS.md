@@ -60,7 +60,7 @@ fixed 14-day window in `listAuditLogs`.
 | `page` | `create` `update` `delete` | `password` | |
 | `page_component` | `create` `update` `delete` | | |
 | `page_component_group` | `create` `update` `delete` | | |
-| `page_subscriber` | `create` `update` `delete` | `token` `webhookUrl` | a component-scope change is an `update` with `metadata` only |
+| `page_subscriber` | `create` `update` `delete` | `token` `webhookUrl` | a component-scope change is an `update` with `metadata` only; there, `restarted` marks a sign-up past its 30 days that began anew, and `confirmationEmail` why a send's write was taken back: `not_sent` or `answer_lost` |
 | `status_report` | `create` `update` `delete` | | |
 | `status_report_update` | `create` `update` `delete` | | |
 | `maintenance` | `create` `update` `delete` | | |

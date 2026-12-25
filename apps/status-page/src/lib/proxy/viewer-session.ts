@@ -10,7 +10,8 @@ export type ViewerSession = {
 
 /**
  * The viewer's session email for the proxy. Only an email-domain page reads
- * the session, so only it pays for the lookup.
+ * the session, so only it pays for the lookup. Auth.js answers a lookup that
+ * fails as it does a visitor who never signed in: the proxy sends both to log in.
  */
 export async function viewerSession(
   readSession: typeof auth,

@@ -4,14 +4,11 @@ import { and, eq, isNull, sql } from "@openstatus/db";
 import { db } from "@openstatus/db/src/db";
 import { page, pageSubscriber } from "@openstatus/db/src/schema";
 import {
-  PageSubscriptionEmail,
-  emailLanguage,
-  oneClickUnsubscribeHeaders,
-  pageSubscriptionSubject,
-  sendEmail,
-  statusPageFrom,
-  statusPageUrl,
-} from "@openstatus/emails";
+  sendOrExpireLink,
+  sendSubscriberVerification,
+} from "@openstatus/services/page-subscriber";
+import { VERIFICATION_LINK_MS } from "@openstatus/subscriptions/email-settings";
+import { withoutQueryParams } from "@openstatus/utils/src/query-error";
 
 import { OpenStatusApiError, openApiErrorResponses } from "@/libs/errors";
 import { trackMiddleware } from "@/libs/middlewares";
@@ -100,7 +97,7 @@ export function registerPostPageSubscriber(api: typeof pageSubscribersApi) {
     }
 
     const token = crypto.randomUUID();
-    const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7);
+    const expiresAt = new Date(Date.now() + VERIFICATION_LINK_MS);
 
     const _statusReportSubscriberUpdate = await db
       .insert(pageSubscriber)
@@ -113,25 +110,33 @@ export function registerPostPageSubscriber(api: typeof pageSubscribersApi) {
       .returning()
       .get();
 
-    const link = `${statusPageUrl({ pageSlug: _page.slug })}/verify/${token}`;
-
-    await sendEmail({
-      react: PageSubscriptionEmail({
-        link,
-        page: _page.title,
-        locale: _page.defaultLocale,
-      }),
-      from: statusPageFrom(_page.title),
-      to: [normalizedEmail],
-      subject: pageSubscriptionSubject(
-        _page.title,
-        emailLanguage(_page.defaultLocale),
-      ),
-      headers: oneClickUnsubscribeHeaders(
-        { pageSlug: _page.slug, customDomain: _page.customDomain },
-        token,
-      ),
+    const subscriber = {
+      ..._statusReportSubscriberUpdate,
+      email: normalizedEmail,
+      pageName: _page.title,
+      pageSlug: _page.slug,
+      customDomain: _page.customDomain,
+      pageLocale: _page.defaultLocale,
+      componentIds: [],
+    };
+    let isConfigured = true;
+    await sendOrExpireLink({
+      link: subscriber,
+      send: async () => {
+        const sent = await sendSubscriberVerification({ subscriber });
+        isConfigured = sent !== undefined;
+        return sent;
+      },
+    }).catch((error: unknown) => {
+      // The subscriber is saved, whatever came of the e-mail.
+      console.error(
+        "Failed to send verification email:",
+        withoutQueryParams(error),
+      );
     });
+    if (!isConfigured) {
+      throw new Error("An e-mail setting is missing or invalid");
+    }
 
     const data = PageSubscriberSchema.parse(_statusReportSubscriberUpdate);
 

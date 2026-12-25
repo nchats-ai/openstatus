@@ -1,4 +1,5 @@
 import { resolveClientIp } from "@openstatus/services/page-access";
+import { withoutQueryParams } from "@openstatus/utils/src/query-error";
 import { cookies, headers } from "next/headers";
 import { type NextRequest, NextResponse } from "next/server";
 
@@ -14,7 +15,9 @@ import {
 } from "@/content/markdown";
 import { getBaseUrl } from "@/lib/base-url";
 import { resolveMarkdownResponse } from "@/lib/http/markdown-response";
+import { unavailable } from "@/lib/http/unavailable";
 import { type GatePage, resolveGate } from "@/lib/proxy/resolve-gate";
+import { withinReadLimit } from "@/lib/read-limit";
 import { getQueryClient, trpc } from "@/lib/trpc/server";
 
 // Match the feed route: getQueryClient/httpBatchLink needs Node, not Edge.
@@ -156,8 +159,10 @@ export async function GET(
       case "monitor":
       case "report":
       case "maintenance": {
-        const light = await queryClient.fetchQuery(
-          trpc.statusPage.getGate.queryOptions({ slug }),
+        const light = await withinReadLimit(
+          queryClient.fetchQuery(
+            trpc.statusPage.getGate.queryOptions({ slug }),
+          ),
         );
         if (!light || isSecondAddress(light)) {
           return textResponse("Not Found", 404);
@@ -229,7 +234,10 @@ export async function GET(
       }
     }
   } catch (error) {
-    console.error("Error serving status-page markdown:", error);
-    return textResponse("Internal Server Error", 500);
+    console.error(
+      "Error serving status-page markdown:",
+      withoutQueryParams(error),
+    );
+    return unavailable("text");
   }
 }

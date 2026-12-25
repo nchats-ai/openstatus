@@ -1,171 +1,85 @@
 "use client";
 
-import { Menu, Chat } from "@openstatus/icons";
-import { StatusPageGetInTouchIcon } from "@openstatus/ui/components/blocks/status-page-get-in-touch";
-import {
-  StatusPageHeaderActions,
-  StatusPageHeaderBrand,
-  StatusPageHeaderBrandButton,
-  StatusPageHeaderBrandFallback,
-  StatusPageHeaderContent,
-  StatusPageHeaderNavItem,
-} from "@openstatus/ui/components/blocks/status-page-header";
-import { Stack } from "@openstatus/ui/components/custom/stack";
-import { Text } from "@openstatus/ui/components/custom/text";
-import {
-  Sheet,
-  SheetContent,
-  SheetTitle,
-} from "@openstatus/ui/components/ui/sheet";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useExtracted } from "next-intl";
-import NextLink from "next/link";
 import { useParams, usePathname } from "next/navigation";
-import { useState } from "react";
+import { useQueryState } from "nuqs";
 
-import { ExternalLink } from "@/components/common/external-link";
-import { Link } from "@/components/common/link";
+import { searchParamsParsers } from "@/app/(status-page)/[domain]/[locale]/(public)/events/(list)/search-params";
 import {
-  PageHeader,
-  PageHeaderBrandImage,
-  PageHeaderNav,
-  PageNavMobileHeader,
-  PageNavMobileItem,
-  PageNavMobileList,
-  PageNavMobileTrigger,
-} from "@/components/content/layout/page-nav";
-import { StatusUpdates } from "@/components/status-page/status-updates";
+  BoardBrand,
+  BoardControls,
+  BoardLanguageLink,
+  BoardNav,
+  BoardTop,
+} from "@/components/content/board/chrome";
+import { BoardThemeMenu } from "@/components/content/board/theme-menu";
+import { useEmbed } from "@/hooks/use-embed";
 import { usePathnamePrefix } from "@/hooks/use-pathname-prefix";
+import { localeTranslations } from "@/i18n/config";
+import { otherLanguageHistory, otherLanguagePage } from "@/lib/other-language";
+import { pageHref } from "@/lib/page-address";
 import { useTRPC } from "@/lib/trpc/client";
 
-function useNav() {
-  const t = useExtracted();
-  const pathname = usePathname();
-  const prefix = usePathnamePrefix();
-
-  return [
-    {
-      key: "status",
-      label: t("Status"),
-      href: `/${prefix}`,
-      isActive: pathname === `/${prefix}`,
-    },
-    {
-      key: "events",
-      label: t("Events"),
-      href: `${prefix ? `/${prefix}` : ""}/events`,
-      isActive: pathname.startsWith(`${prefix ? `/${prefix}` : ""}/events`),
-    },
-    {
-      key: "monitors",
-      label: t("Monitors"),
-      href: `${prefix ? `/${prefix}` : ""}/monitors`,
-      isActive: pathname.startsWith(`${prefix ? `/${prefix}` : ""}/monitors`),
-    },
-  ];
-}
-
-export function Header(
-  props: Omit<React.ComponentProps<"header">, "className" | "style">,
-) {
+export function Header({
+  languages,
+}: {
+  /** The host's page in each of its languages, when it has more than one. */
+  languages?: Record<string, string>;
+}) {
   const t = useExtracted();
   const trpc = useTRPC();
   const { domain } = useParams<{ domain: string }>();
   const { data: page } = useQuery({
     ...trpc.statusPage.get.queryOptions({ slug: domain }),
   });
+  const pathname = usePathname();
   const prefix = usePathnamePrefix();
+  const embed = useEmbed();
+  const [tab] = useQueryState("tab", searchParamsParsers.tab);
+  // an embed has no header of ours
+  if (embed.mode) return null;
 
-  const subscribeMutation = useMutation(
-    trpc.statusPage.subscribe.mutationOptions({}),
-  );
+  const status = {
+    key: "status",
+    label: t("Current status"),
+    href: `/${prefix}`,
+  };
+  const history = {
+    key: "events",
+    label: t("History"),
+    href: pageHref(prefix, "/events"),
+  };
+  const other = page
+    ? otherLanguagePage(languages, page.defaultLocale)
+    : undefined;
 
   return (
-    <PageHeader {...props}>
-      <StatusPageHeaderContent>
-        {/* NOTE: same width as the `StatusUpdates` button */}
-        <StatusPageHeaderBrand>
-          <Stack direction="row" align="center" justify="center">
-            <StatusPageHeaderBrandButton>
-              <Link
-                href={page?.homepageUrl || `/${prefix}`}
-                target={page?.homepageUrl ? "_blank" : undefined}
-                rel={page?.homepageUrl ? "noreferrer" : undefined}
-              >
-                {page?.icon ? (
-                  <PageHeaderBrandImage
-                    src={page.icon}
-                    alt={`${page.title} status page`}
-                  />
-                ) : (
-                  // NOTE: show the first two letters of the title and if its multiple words, show the first letter of the first two words
-                  <StatusPageHeaderBrandFallback title={page?.title} />
-                )}
-              </Link>
-            </StatusPageHeaderBrandButton>
-          </Stack>
-        </StatusPageHeaderBrand>
-        <NavDesktop />
-        <StatusPageHeaderActions>
-          {page?.contactUrl ? (
-            <StatusPageGetInTouchIcon>
-              <ExternalLink href={page.contactUrl}>
-                <Chat />
-                <Text srOnly>{t("Get in touch")}</Text>
-              </ExternalLink>
-            </StatusPageGetInTouchIcon>
-          ) : null}
-          <StatusUpdates
-            onSubscribe={async (values) => {
-              await subscribeMutation.mutateAsync({ slug: domain, ...values });
-            }}
-            page={page}
+    <BoardTop>
+      <BoardBrand href={status.href} tag={t("Status")} />
+      <BoardNav
+        label={t("Status")}
+        items={[status, history].map((item) => ({
+          ...item,
+          active: pathname === item.href,
+        }))}
+      />
+      <BoardControls>
+        {page && other ? (
+          <BoardLanguageLink
+            // the history has a twin in the other language, an event has none
+            href={
+              pathname === history.href
+                ? otherLanguageHistory(other.url, tab)
+                : other.url
+            }
+            locale={other.locale}
+            // the language alone, without the region the list of locales adds
+            name={localeTranslations[other.locale].name.split(" (")[0]}
           />
-          <NavMobile />
-        </StatusPageHeaderActions>
-      </StatusPageHeaderContent>
-    </PageHeader>
-  );
-}
-
-function NavDesktop() {
-  const nav = useNav();
-  return (
-    <PageHeaderNav>
-      {nav.map((item) => (
-        <StatusPageHeaderNavItem key={item.key} isActive={item.isActive}>
-          <NextLink href={item.href}>{item.label}</NextLink>
-        </StatusPageHeaderNavItem>
-      ))}
-    </PageHeaderNav>
-  );
-}
-
-function NavMobile() {
-  const t = useExtracted();
-  const [open, setOpen] = useState(false);
-  const nav = useNav();
-  return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <PageNavMobileTrigger>
-        <Menu />
-      </PageNavMobileTrigger>
-      <SheetContent side="top">
-        <PageNavMobileHeader>
-          <SheetTitle>{t("Menu")}</SheetTitle>
-        </PageNavMobileHeader>
-        <PageNavMobileList>
-          {nav.map((item) => (
-            <PageNavMobileItem
-              key={item.key}
-              active={item.isActive}
-              onClick={() => setOpen(false)}
-            >
-              <NextLink href={item.href}>{item.label}</NextLink>
-            </PageNavMobileItem>
-          ))}
-        </PageNavMobileList>
-      </SheetContent>
-    </Sheet>
+        ) : null}
+        <BoardThemeMenu />
+      </BoardControls>
+    </BoardTop>
   );
 }

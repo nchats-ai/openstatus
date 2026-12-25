@@ -1,4 +1,5 @@
 import { isEmailDomainAuthorized } from "@openstatus/services/page-access";
+import { getPublicStatusPageGate } from "@openstatus/services/public-status-page";
 import { notFound, unauthorized } from "next/navigation";
 
 import { auth } from "@/lib/auth";
@@ -35,7 +36,10 @@ export async function GET(
     if (_page.accessType === "email-domain") {
       const session = await auth();
       const user = session?.user;
-      if (!isEmailDomainAuthorized(user?.email, _page.authEmailDomains)) {
+      const gate = await getPublicStatusPageGate({
+        input: { slug: _page.slug },
+      });
+      if (!isEmailDomainAuthorized(user?.email, gate?.authEmailDomains)) {
         return unauthorized();
       }
     }

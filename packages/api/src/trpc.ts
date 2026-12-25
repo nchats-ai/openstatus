@@ -7,6 +7,7 @@ import {
 } from "@openstatus/analytics";
 import type { User, Workspace } from "@openstatus/db/src/schema";
 import { LimitExceededError } from "@openstatus/services";
+import { isQueryError } from "@openstatus/utils/src/query-error";
 import { TRPCError, initTRPC } from "@trpc/server";
 import { type NextRequest, after } from "next/server.js";
 import superjson from "superjson";
@@ -17,6 +18,7 @@ import {
   resolveActiveWorkspace,
   resolveUserWorkspaces,
 } from "./auth/resolve-active-workspace";
+import { refusalReason } from "./lib/refusal";
 
 type Session = {
   user?: {
@@ -144,12 +146,17 @@ export const t = initTRPC
   .create({
     transformer: superjson,
     errorFormatter({ shape, error }) {
+      // A failed query quotes its SQL and parameters: neither leaves the server.
+      const failedQuery = isQueryError(error);
       return {
         ...shape,
+        message: failedQuery ? "Internal server error" : shape.message,
         data: {
           ...shape.data,
+          stack: failedQuery ? undefined : shape.data.stack,
           zodError:
             error.cause instanceof ZodError ? treeifyError(error.cause) : null,
+          refusal: refusalReason(error.cause),
         },
       };
     },

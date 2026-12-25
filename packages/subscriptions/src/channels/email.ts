@@ -1,4 +1,5 @@
 import { EmailClient, type PageUpdateBatchResult } from "@openstatus/emails";
+import { SendAnswerLostError } from "@openstatus/emails/src/send-error";
 import { z } from "zod";
 
 import type { PageUpdate, Subscription } from "../types";
@@ -58,6 +59,7 @@ function hasEmailAndToken(
   );
 }
 
+/** Rejects with `SendAnswerLostError` when the e-mail may have been sent. */
 export async function sendEmailVerification(
   subscription: Subscription,
   verifyUrl: string,
@@ -70,7 +72,15 @@ export async function sendEmailVerification(
   }
 
   const client = getEmailClient();
-  await client.sendPageSubscription({
+  const outcome = await client.sendPageSubscription({
+    // The same message has the same key, which Resend keeps for 24 hours: a
+    // second try after a lost answer is not sent twice, and a resend after
+    // that time is sent. Keys get logged: the message, which holds the token,
+    // is hashed.
+    idempotencyKey: (message) =>
+      `page-subscription:${subscription.id}:${fingerprint(JSON.stringify(message))}`,
+    linkTermMs: subscription.linkTermMs,
+    components: subscription.componentNames,
     to: subscription.email,
     token: subscription.token,
     link: verifyUrl,
@@ -79,6 +89,10 @@ export async function sendEmailVerification(
     customDomain: subscription.customDomain,
     locale: subscription.pageLocale,
   });
+  if (outcome === "lost") throw new SendAnswerLostError();
+  if (outcome === "refused") {
+    throw new Error("The verification e-mail was not sent");
+  }
 }
 
 export async function sendEmailNotifications(

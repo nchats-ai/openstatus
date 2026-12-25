@@ -1,4 +1,5 @@
 import { TZDate } from "@date-fns/tz";
+import { timeZoneShortName } from "@openstatus/utils";
 
 /**
  * Numbers and compact stamps are written the en-US way for every page language
@@ -6,6 +7,23 @@ import { TZDate } from "@date-fns/tz";
  */
 export function numberLocale(locale?: string) {
   return locale === "pt" ? "pt-BR" : "en-US";
+}
+
+/** Portuguese says "Horário de Brasília", without the engine's "Padrão". */
+function withoutStandard(zone: string, locale: string) {
+  return locale === "pt" ? zone.replace("Horário Padrão ", "Horário ") : zone;
+}
+
+/** A zone as the footer names it, e.g. "Horário de Brasília (BRT)". */
+export function zoneName(timeZone: string, locale: string, at: Date) {
+  const long = new Intl.DateTimeFormat(locale, {
+    timeZone,
+    timeZoneName: "longGeneric",
+  })
+    .formatToParts(at)
+    .find((part) => part.type === "timeZoneName")?.value;
+  const short = timeZoneShortName(timeZone, locale, at);
+  return long ? `${withoutStandard(long, locale)} (${short})` : short;
 }
 
 /** The locale of stamps otherwise written in the viewer's browser locale. */
@@ -74,6 +92,23 @@ export function formatNumber(
   return `${Intl.NumberFormat(numberLocale(locale), options).format(value)}`;
 }
 
+/** `14:41`, on the 24-hour clock. */
+export function formatClock(date: Date, locale: string, timeZone: string) {
+  return date.toLocaleTimeString(locale, {
+    timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+}
+
+/** `Nov 11, 2026, 09:42 (BRT)`, the date and time an event page states. */
+export function formatStamp(date: Date, locale: string, timeZone: string) {
+  const day = formatDate(date, { month: "short", locale, timeZone });
+  const zone = timeZoneShortName(timeZone, locale, date);
+  return `${day}, ${formatClock(date, locale, timeZone)} (${zone})`;
+}
+
 // TODO: think of supporting custom formats
 
 // All status-page timestamps render in the page's zone (UTC unless the page
@@ -100,7 +135,7 @@ function isEndOfDay(date: Date, timeZone: string) {
   return dayStartMs(date, timeZone, 1) - 1 === date.getTime();
 }
 
-function isSameDay(a: Date, b: Date, timeZone: string) {
+export function isSameDay(a: Date, b: Date, timeZone: string) {
   return dayStartMs(a, timeZone) === dayStartMs(b, timeZone);
 }
 

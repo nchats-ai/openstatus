@@ -2,7 +2,7 @@ import type { DB } from "../context";
 import { resolveSubscriberByToken } from "./internal";
 import { GetSubscriberByTokenInput } from "./schemas";
 
-function maskEmail(email: string): string {
+export function maskEmail(email: string): string {
   const [local, domain] = email.split("@");
   if (!domain) return email;
   const masked = local.length > 0 ? `${local[0]}***` : "***";

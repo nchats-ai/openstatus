@@ -1,3 +1,10 @@
+import { db, eq } from "@openstatus/db";
+import { page as statusPage } from "@openstatus/db/src/schema";
+import {
+  createPage,
+  createPageComponent,
+  createTestWorkspace,
+} from "@openstatus/db/src/test/factories";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { InternalServiceError } from "../../errors";
@@ -22,6 +29,9 @@ const pending = {
   email: "jane@acme.com",
   token: "tok-123",
   acceptedAt: null,
+  createdAt: null,
+  expiresAt: null,
+  componentIds: [],
 };
 
 beforeEach(() => {
@@ -35,6 +45,27 @@ afterEach(() => {
 });
 
 describe("sendSubscriberVerification", () => {
+  test.each([
+    ["a sign-up just made", 0, 7],
+    ["one three days from its end", 27, 3],
+  ])("says how long the link of %s works", async (_, age, term) => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const sentAt = Date.parse("2030-03-01T00:00:00Z");
+
+    await sendSubscriberVerification({
+      subscriber: {
+        ...pending,
+        createdAt: new Date(sentAt - age * DAY_MS),
+        expiresAt: new Date(sentAt + 7 * DAY_MS),
+      },
+    });
+
+    expect(sendVerification).toHaveBeenCalledWith(
+      expect.objectContaining({ linkTermMs: term * DAY_MS }),
+      expect.any(String),
+    );
+  });
+
   test("emails the link on the configured subdomain", async () => {
     await sendSubscriberVerification({ subscriber: pending });
     expect(getChannel).toHaveBeenCalledWith("email");
@@ -46,12 +77,46 @@ describe("sendSubscriberVerification", () => {
         pageSlug: "acme",
         customDomain: null,
         componentIds: [],
+        componentNames: [],
         channelType: "email",
         email: "jane@acme.com",
         token: "tok-123",
       },
       "https://acme.example.com/verify/tok-123",
     );
+  });
+
+  test("names the chosen services as the page orders them", async () => {
+    const { workspace } = await createTestWorkspace();
+    const page = await createPage(workspace.id);
+    const api = await createPageComponent(workspace.id, page.id, {
+      name: "API",
+      order: 1,
+    });
+    const web = await createPageComponent(workspace.id, page.id, {
+      name: "Web app",
+      order: 0,
+    });
+    // as far up the page as "API": the one made first goes first
+    const mail = await createPageComponent(workspace.id, page.id, {
+      name: "Mail",
+      order: 1,
+    });
+    await createPageComponent(workspace.id, page.id, { name: "Database" });
+
+    await sendSubscriberVerification({
+      subscriber: {
+        ...pending,
+        pageId: page.id,
+        componentIds: [mail.id, api.id, web.id],
+      },
+    });
+
+    expect(sendVerification).toHaveBeenCalledWith(
+      expect.objectContaining({ componentNames: ["Web app", "API", "Mail"] }),
+      expect.any(String),
+    );
+    await db.delete(statusPage).where(eq(statusPage.id, page.id));
   });
 
   test("uses the custom domain when the page has one", async () => {

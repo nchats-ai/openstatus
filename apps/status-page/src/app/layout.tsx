@@ -10,6 +10,7 @@ import { LocaleHtml } from "@/components/common/locale-html";
 import { TailwindIndicator } from "@/components/common/tailwind-indicator";
 import { TRPCReactProvider } from "@/lib/trpc/client";
 
+import { boardFonts } from "./fonts";
 import { defaultMetadata } from "./metadata";
 
 const cal = LocalFont({
@@ -70,6 +71,7 @@ export default function RootLayout({
           geistMono.variable,
           cal.variable,
           commitMono.variable,
+          boardFonts,
           "antialiased",
         )}
       >

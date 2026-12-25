@@ -1,66 +1,38 @@
 "use client";
 
-import { Stack } from "@openstatus/ui/components/custom/stack";
-import { Text } from "@openstatus/ui/components/custom/text";
-import { Button } from "@openstatus/ui/components/ui/button";
-import { useRouter } from "next/navigation";
-import { NuqsAdapter } from "nuqs/adapters/next/app";
-import { Suspense } from "react";
+import { useExtracted } from "next-intl";
 
-import { Link } from "@/components/common/link";
 import {
-  ErrorPanel,
-  ErrorPanelButton,
-  ErrorPanelDescription,
-} from "@/components/content/layout/error-panel";
-import { ThemeProvider } from "@/components/themes/theme-provider";
+  AddressScreen,
+  AddressTheme,
+} from "@/components/content/board/address-screen";
+import { BoardLinkButton } from "@/components/content/board/button";
+import { Solo } from "@/components/content/board/solo";
 import { useLocaleHome } from "@/hooks/use-locale-home";
 
 export default function NotFound() {
   return (
-    <NuqsAdapter>
-      <Suspense>
-        <NotFoundContent />
-      </Suspense>
-    </NuqsAdapter>
+    <AddressTheme>
+      <AddressScreen>
+        <NotFoundCard />
+      </AddressScreen>
+    </AddressTheme>
   );
 }
 
-function NotFoundContent() {
-  const router = useRouter();
+function NotFoundCard() {
+  const t = useExtracted();
   const home = useLocaleHome();
-
   return (
-    <ThemeProvider attribute="class" enableSystem disableTransitionOnChange>
-      {/* not translated, whatever the page's language */}
-      <ErrorPanel lang="en">
-        <Stack gap="1">
-          <Text as="p" tone="foreground" font="mono">
-            404 Page not found
-          </Text>
-          <Text as="h2" font="cal" tone="foreground" size="2xl">
-            Oops, something went wrong.
-          </Text>
-          <ErrorPanelDescription>
-            The page you are looking for doesn&apos;t exist.
-          </ErrorPanelDescription>
-        </Stack>
-        <Stack
-          direction={{ base: "column", sm: "row" }}
-          align="center"
-          justify="center"
-          gap="4"
-        >
-          <ErrorPanelButton variant="outline" onClick={router.back}>
-            Go Back
-          </ErrorPanelButton>
-          <Button size="lg" asChild>
-            <Link variant="unstyled" href={home}>
-              Home
-            </Link>
-          </Button>
-        </Stack>
-      </ErrorPanel>
-    </ThemeProvider>
+    <Solo
+      tone="none"
+      icon="search_off"
+      title={t("Page not found")}
+      text={t("This address does not exist or the notice was removed.")}
+    >
+      <BoardLinkButton href={home} icon="arrow_back" variant="primary">
+        {t("See the current status")}
+      </BoardLinkButton>
+    </Solo>
   );
 }

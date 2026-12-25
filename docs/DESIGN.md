@@ -20,6 +20,16 @@ Token sources: `packages/ui/src/globals.css` — light values at `:root`, dark
 values at `.dark`. The marketing site and the status page override `--radius`
 to `0`; every other app uses the file as-is.
 
+## The public status page board
+
+The pages a visitor reads on the status page
+(`apps/status-page/src/components/content/board/`) follow their own drawing,
+not the look described here: rounded cards, pills, and their own colours and
+fonts, as `--sp-*` tokens in `board/board.css`, which a page theme does not
+recolour. The rules on behaviour still bind them: hover, touch targets and
+inputs, contrast, visible focus and `data-slot`.
+`apps/status-page/AGENTS.md` has the details.
+
 ## Principles
 
 - **Hierarchy over decoration.** A page has one loud level and one quiet

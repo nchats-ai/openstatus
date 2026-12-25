@@ -1,4 +1,4 @@
-import { type Locale, locales } from "@/i18n/config";
+import { type Locale, defaultLocale, locales } from "@/i18n/config";
 
 /**
  * A page can live under a path of another page's host: its stored address is
@@ -36,4 +36,19 @@ export function mountPathOf(address: string | null | undefined): string {
 export function localeHome(pathname: string): string {
   const segment = pathname.split("/")[1]?.toLowerCase();
   return isLocale(segment) ? `/${segment}` : "/";
+}
+
+/**
+ * The language of a screen that has no page to ask: the one the address names,
+ * else the one its route was matched under.
+ */
+export function addressLocale(home: string, routeLocale?: string): Locale {
+  const named = home.slice(1);
+  if (isLocale(named)) return named;
+  return isLocale(routeLocale) ? routeLocale : defaultLocale;
+}
+
+/** A path of this page, whose prefix is empty on a host of its own. */
+export function pageHref(prefix: string, path: string) {
+  return `${prefix ? `/${prefix}` : ""}${path}`;
 }

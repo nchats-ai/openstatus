@@ -30,6 +30,8 @@ import { notFound, useParams } from "next/navigation";
 import { useMemo } from "react";
 
 import { Link } from "@/components/common/link";
+import { Home, HomeLoading } from "@/components/content/board/home";
+import { LoadError } from "@/components/content/board/load-error";
 import { EmbedHidden } from "@/components/content/layout/embed-shell";
 import {
   StatusBannerTabsEdgeTrigger,
@@ -67,6 +69,7 @@ import { usePathnamePrefix } from "@/hooks/use-pathname-prefix";
 import { localizeUptime } from "@/lib/formatter";
 import { updatesWithImpactChanges } from "@/lib/report-impacts";
 import { useTRPC } from "@/lib/trpc/client";
+import { uptimeInput } from "@/lib/uptime-input";
 
 export function Client() {
   const prefix = usePathnamePrefix();
@@ -83,6 +86,7 @@ export function Client() {
     data: pageInitial,
     error,
     isLoading: isPageLoading,
+    refetch: refetchPage,
   } = useQuery({
     ...trpc.statusPage.get.queryOptions({
       slug: domain,
@@ -90,8 +94,12 @@ export function Client() {
     enabled: !!domain,
   });
 
-  // Handle case where page doesn't exist or query fails
-  if (!isPageLoading && (error || !pageInitial)) {
+  // an unknown page answers 404; so does a failed read of an embed, while the
+  // board says it could not load
+  if (
+    !isPageLoading &&
+    (embed.mode ? error || !pageInitial : !error && !pageInitial)
+  ) {
     notFound();
   }
 
@@ -115,20 +123,21 @@ export function Client() {
       !!domain && hasCustomConfig && (componentsVisible || bannerVisible),
   });
 
-  // NOTE: we can prefetch that to avoid loading state
+  // the page prefetches this on the server: see `page.tsx`
   // NOTE: using skipToken instead of enabled:false to prevent tRPC from including this in a batch request with undefined input
-  const { data: uptimeData, isLoading } = useQuery(
+  const {
+    data: uptimeData,
+    isLoading,
+    isError: isUptimeError,
+    refetch: refetchUptime,
+  } = useQuery(
     trpc.statusPage.getUptime.queryOptions(
       componentsVisible && pageInitial && pageInitial.pageComponents.length > 0
-        ? {
-            slug: domain,
-            pageComponentIds: pageInitial.pageComponents.map((c) =>
-              c.id.toString(),
-            ),
+        ? uptimeInput(domain, pageInitial, {
             cardType,
             barType,
             days: numberOfDays,
-          }
+          })
         : skipToken,
     ),
   );
@@ -138,7 +147,10 @@ export function Client() {
   // tracker rows never wait on it — the chip fills in once resolved.
   const { data: monitorsLatency, isFetching: isLatencyFetching } = useQuery(
     trpc.statusPage.getMonitors.queryOptions(
-      componentsVisible && pageInitial && pageInitial.pageComponents.length > 0
+      embed.mode &&
+        componentsVisible &&
+        pageInitial &&
+        pageInitial.pageComponents.length > 0
         ? { slug: domain }
         : skipToken,
     ),
@@ -170,16 +182,29 @@ export function Client() {
   // NOTE: we need to filter out the incidents as we don't want to show all of them in the banner - a single one is enough
   // REMINDER: we could move that to the server - but we might wanna have the info of all openEvents actually
   const events = useMemo(() => {
-    let hasIncident = false;
-    return (
-      page?.openEvents.filter((e) => {
-        if (e.type !== "incident") return true;
-        if (hasIncident) return false;
-        hasIncident = true;
-        return true;
-      }) ?? []
-    );
+    const open = page?.openEvents ?? [];
+    const firstIncident = open.find((e) => e.type === "incident");
+    return open.filter((e) => e.type !== "incident" || e === firstIncident);
   }, [page]);
+
+  if (!embed.mode) {
+    const retry = () => {
+      void refetchPage();
+      // without services there is no uptime query to run again
+      if (page && page.pageComponents.length > 0) void refetchUptime();
+    };
+    if (page && uptimeData) {
+      return <Home page={page} uptime={uptimeData} />;
+    }
+    if (page && page.pageComponents.length === 0) {
+      return <Home page={page} uptime={[]} />;
+    }
+    // `null` is an answer with no days to draw, not a read still under way
+    if (isUptimeError || uptimeData === null || (error && !isPageLoading)) {
+      return <LoadError onRetry={retry} days={numberOfDays} />;
+    }
+    return <HomeLoading />;
+  }
 
   if (!page) return null;
 

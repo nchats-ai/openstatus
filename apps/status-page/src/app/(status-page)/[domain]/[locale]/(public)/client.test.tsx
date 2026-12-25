@@ -71,7 +71,7 @@ function render({
   }
 
   return renderToStaticMarkup(
-    <NuqsTestingAdapter>
+    <NuqsTestingAdapter searchParams="?embed">
       <QueryClientProvider client={queryClient}>
         <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
           <StatusPageProvider
@@ -88,7 +88,7 @@ function render({
 
 const count = (html: string, text: string) => html.split(text).length - 1;
 
-describe("status page banner", () => {
+describe("embedded status page banner", () => {
   beforeEach(() => {
     navigationState.params = { domain: slug };
   });

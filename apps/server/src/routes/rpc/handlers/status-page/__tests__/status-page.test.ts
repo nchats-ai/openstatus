@@ -2453,6 +2453,12 @@ describe("StatusPageService.SubscribeToPage", () => {
     const data = await res.json();
     expect(data).toHaveProperty("subscriber");
     expect(data.subscriber.email).toBe(`${TEST_PREFIX}-emailfail@example.com`);
+    const row = await db
+      .select()
+      .from(pageSubscriber)
+      .where(eq(pageSubscriber.id, Number(data.subscriber.id)))
+      .get();
+    expect(row?.expiresAt?.getTime()).toBeLessThanOrEqual(Date.now());
 
     // Clean up
     await db

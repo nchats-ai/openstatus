@@ -7,12 +7,16 @@ export const subscriberCopy = {
     brand: (page: string) => `${page} Status`,
     subscription: {
       subject: (page: string) => `Confirm your subscription to ${page}`,
-      preview: "One click to confirm. The link is valid for 7 days.",
+      preview: (term: string) =>
+        `Just confirm on the page. The link is valid for ${term}.`,
       pill: "Confirm",
       reason: (page: string) =>
         `You get this because this address was subscribed to updates from ${page}. If that wasn’t you, ignore this email.`,
       title: (page: string) => `Confirm your subscription to ${page}`,
-      body: "Once confirmed, you get email updates from this status page. The link is valid for 7 days.",
+      body: (term: string) =>
+        `Once confirmed, you get email updates from this status page. The link is valid for ${term}.`,
+      bodyForServices: (services: string, term: string) =>
+        `Once confirmed, you get email updates about: ${services}. The link is valid for ${term}.`,
       action: "Confirm subscription",
     },
     update: {
@@ -54,12 +58,16 @@ export const subscriberCopy = {
     brand: (page: string) => `Status ${page}`,
     subscription: {
       subject: (page: string) => `Confirme sua inscrição em ${page}`,
-      preview: "Confirme com um clique. O link vale por 7 dias.",
+      preview: (term: string) =>
+        `Falta só confirmar na página. O link vale por ${term}.`,
       pill: "Confirmar",
       reason: (page: string) =>
         `Você recebe este e-mail porque este endereço foi inscrito nas atualizações de ${page}. Se não foi você, ignore esta mensagem.`,
       title: (page: string) => `Confirme sua inscrição em ${page}`,
-      body: "Depois de confirmar, você recebe por e-mail as atualizações desta página de status. O link vale por 7 dias.",
+      body: (term: string) =>
+        `Depois de confirmar, você recebe por e-mail as atualizações desta página de status. O link vale por ${term}.`,
+      bodyForServices: (services: string, term: string) =>
+        `Depois de confirmar, você recebe por e-mail as atualizações de: ${services}. O link vale por ${term}.`,
       action: "Confirmar inscrição",
     },
     update: {

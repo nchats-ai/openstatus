@@ -1,4 +1,18 @@
+import type { Metadata } from "next";
+import type { Locale } from "next-intl";
+import { getExtracted } from "next-intl/server";
+
 import { HydrateClient, getQueryClient, trpc } from "@/lib/trpc/server";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: Locale }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  const t = await getExtracted({ locale });
+  return { title: t("Manage subscription") };
+}
 
 export default async function Layout({
   children,

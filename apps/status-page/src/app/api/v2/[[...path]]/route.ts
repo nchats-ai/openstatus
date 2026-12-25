@@ -1,7 +1,9 @@
+import { withoutQueryParams } from "@openstatus/utils/src/query-error";
 import type { NextRequest } from "next/server";
 
 import { matchV2Endpoint, toStatuspageV2 } from "@/content/statuspage-v2";
 import { jsonError, respondWithPageJson } from "@/lib/http/page-json-response";
+import { unavailable } from "@/lib/http/unavailable";
 
 // trpc httpBatchLink needs Node, matching the markdown route.
 export const runtime = "nodejs";
@@ -37,7 +39,10 @@ export async function GET(
       publicHeaders: PUBLIC_HEADERS,
     });
   } catch (error) {
-    console.error("Error serving Statuspage v2 JSON:", error);
-    return jsonError(500, "Internal Server Error");
+    console.error(
+      "Error serving Statuspage v2 JSON:",
+      withoutQueryParams(error),
+    );
+    return unavailable("json");
   }
 }

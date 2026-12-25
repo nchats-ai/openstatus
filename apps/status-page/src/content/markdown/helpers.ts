@@ -16,8 +16,8 @@ export type ReportStatus =
 const COMPONENT_STATUS_LABELS: Record<ComponentStatus, string> = {
   success: "Operational",
   degraded: "Degraded",
-  error: "Outage",
-  info: "Maintenance",
+  error: "Major outage",
+  info: "Under maintenance",
 };
 
 const REPORT_STATUS_LABELS: Record<ReportStatus, string> = {
@@ -223,8 +223,8 @@ export function statusGlyph(status: string): string {
 const LEGEND_LABELS: Record<DayStatus, string> = {
   success: "Operational",
   degraded: "Degraded",
-  error: "Outage",
-  info: "Maintenance",
+  error: "Major outage",
+  info: "Under maintenance",
   empty: "No data",
 };
 
@@ -257,7 +257,7 @@ const IMPACT_ORDER = [
 
 const IMPACT_LABELS: Record<string, string> = {
   operational: "operational",
-  degraded_performance: "degraded performance",
+  degraded_performance: "degraded",
   partial_outage: "partial outage",
   major_outage: "major outage",
 };

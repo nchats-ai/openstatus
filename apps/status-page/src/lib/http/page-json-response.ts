@@ -9,6 +9,7 @@ import { stripHostPort } from "@/lib/domain";
 import { computeETag, isNotModified } from "@/lib/http/etag";
 import { findMountedPage } from "@/lib/mounted-page";
 import { resolveGate } from "@/lib/proxy/resolve-gate";
+import { withinReadLimit } from "@/lib/read-limit";
 import { resolveRoute } from "@/lib/resolve-route";
 import { getQueryClient, trpc } from "@/lib/trpc/server";
 
@@ -62,11 +63,13 @@ export async function respondWithPageJson(
     options.namesMountedPage &&
     route.type === "hostname" &&
     route.localeExplicit
-      ? await findMountedPage(route.prefix, route.locale)
+      ? await withinReadLimit(findMountedPage(route.prefix, route.locale))
       : null;
   const row =
     mounted ??
-    (await getPublicStatusPageIndexing({ input: { slug: route.prefix } }));
+    (await withinReadLimit(
+      getPublicStatusPageIndexing({ input: { slug: route.prefix } }),
+    ));
   if (!row) return jsonError(404, "Not Found");
 
   // A custom domain names its page by itself: with any other first segment, its

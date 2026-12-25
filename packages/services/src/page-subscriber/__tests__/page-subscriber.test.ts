@@ -1,3 +1,5 @@
+import { inspect } from "node:util";
+
 import { and, db, eq } from "@openstatus/db";
 import {
   auditLog,
@@ -9,6 +11,7 @@ import {
   createPage,
   createPageComponent,
 } from "@openstatus/db/src/test/factories";
+import { SendAnswerLostError } from "@openstatus/subscriptions/email-settings";
 import {
   afterAll,
   afterEach,
@@ -36,9 +39,10 @@ import {
 } from "../../errors";
 import {
   createPageSubscriber,
+  expireSubscriberLink,
   getSubscriberByToken,
-  hasPendingSubscriber,
   listPageSubscribers,
+  sendOrExpireLink,
   unsubscribePageSubscriber,
   unsubscribeSubscriber,
   updateSubscriberScope,
@@ -76,7 +80,8 @@ const EMAILS = {
   unsubWorkspaceEmail: "svc-unsub-ws-email-test@example.com",
   unsubWorkspaceId: "svc-unsub-ws-id-test@example.com",
   unsubWorkspaceDenied: "svc-unsub-ws-denied-test@example.com",
-  hasPending: "svc-has-pending-test@example.com",
+  liveLink: "svc-live-link-test@example.com",
+  expireLink: "svc-expire-link-test@example.com",
   visitorGate: "svc-visitor-gate-test@example.com",
 };
 
@@ -1032,91 +1037,321 @@ describe("unsubscribeSubscriber", () => {
   });
 });
 
-// ─── hasPendingSubscriber ────────────────────────────────────────────────────
+// ─── a visitor over a pending row ────────────────────────────────────────────
 
-describe("hasPendingSubscriber", () => {
-  const email = EMAILS.hasPending;
-
-  beforeAll(async () => {
-    await db.delete(pageSubscriber).where(eq(pageSubscriber.email, email));
-  });
+describe("a visitor's sign-up over a pending row", () => {
+  const email = EMAILS.liveLink;
+  const read = () =>
+    db.query.pageSubscriber.findFirst({
+      where: eq(pageSubscriber.email, email),
+      with: { components: true },
+    });
+  const signUp = (componentIds: number[]) =>
+    upsertSelfSignupSubscriber({
+      visitor: {},
+      input: { email, pageId: PAGE_ID, componentIds },
+    });
 
   afterEach(async () => {
     await db.delete(pageSubscriber).where(eq(pageSubscriber.email, email));
   });
 
-  test("returns false when no row exists", async () => {
-    const result = await hasPendingSubscriber({
-      visitor: null,
-      input: { email, pageId: PAGE_ID },
-    });
-    expect(result).toBe(false);
+  test("changes nothing within a day of the last link", async () => {
+    const first = await signUp([COMPONENT_1]);
+    expect(first.sendLink).toBe(true);
+    const before = await read();
+
+    const again = await signUp([COMPONENT_2]);
+
+    expect(again.sendLink).toBe(false);
+    expect(await read()).toEqual(before);
   });
 
-  test("returns true for a pending unexpired row", async () => {
-    await upsertSelfSignupSubscriber({
-      visitor: null,
-      input: { email, pageId: PAGE_ID },
-    });
-    const result = await hasPendingSubscriber({
-      visitor: null,
-      input: { email, pageId: PAGE_ID },
-    });
-    expect(result).toBe(true);
-  });
-
-  test("returns false for a pending row whose expiresAt has passed", async () => {
-    const sub = await upsertSelfSignupSubscriber({
-      visitor: null,
-      input: { email, pageId: PAGE_ID },
-    });
+  test("renews an expired link", async () => {
+    const first = await signUp([COMPONENT_1]);
     await db
       .update(pageSubscriber)
       .set({ expiresAt: new Date(Date.now() - 1000) })
-      .where(eq(pageSubscriber.id, sub.id))
+      .where(eq(pageSubscriber.id, first.id))
       .run();
 
-    const result = await hasPendingSubscriber({
-      visitor: null,
-      input: { email, pageId: PAGE_ID },
-    });
-    expect(result).toBe(false);
+    const again = await signUp([COMPONENT_1]);
+
+    expect(again.sendLink).toBe(true);
+    expect((await read())?.expiresAt?.getTime()).toBeGreaterThan(Date.now());
   });
 
-  test("returns false for an already-verified (accepted) row", async () => {
-    const sub = await upsertSelfSignupSubscriber({
+  test("a workspace's sign-up starts a lapsed one anew at any time", async () => {
+    const first = await signUp([COMPONENT_1]);
+    await db
+      .update(pageSubscriber)
+      .set({ createdAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000) })
+      .where(eq(pageSubscriber.id, first.id))
+      .run();
+
+    const again = await upsertSelfSignupSubscriber({
+      visitor: null,
+      input: { email, pageId: PAGE_ID, componentIds: [COMPONENT_2] },
+    });
+
+    expect(again.sendLink).toBe(true);
+    expect(again.token).not.toBe(first.token);
+    expect(again.componentIds).toEqual([COMPONENT_2]);
+    const row = await read();
+    expect(row?.createdAt?.getTime()).toBeGreaterThan(Date.now() - 60_000);
+    expect(row?.components.map((c) => c.pageComponentId)).toEqual([
+      COMPONENT_2,
+    ]);
+  });
+
+  test.each([
+    ["other services", [1], { restarted: true, componentIds: true }],
+    ["the same services", [0], { restarted: true }],
+  ])(
+    "the audit row of one started anew for %s says so",
+    async (_, asked, says) => {
+      const services = [COMPONENT_1, COMPONENT_2];
+      const componentIds = asked.map((i) => services[i] ?? 0);
+      const { id } = await signUp([COMPONENT_1]);
+      await db
+        .update(pageSubscriber)
+        .set({
+          createdAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000),
+          expiresAt: new Date(Date.now() - 1000),
+        })
+        .where(eq(pageSubscriber.id, id))
+        .run();
+
+      await signUp(componentIds);
+
+      const [row] = await readAuditLog({
+        workspaceId: WORKSPACE_ID,
+        entityType: "page_subscriber",
+        entityId: id,
+      });
+      expect(row?.metadata).toEqual(
+        "componentIds" in says ? { ...says, componentIds } : says,
+      );
+    },
+  );
+
+  test("the audit row of a renewal has no such flag", async () => {
+    const { id } = await signUp([COMPONENT_1]);
+    await db
+      .update(pageSubscriber)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(pageSubscriber.id, id))
+      .run();
+
+    await signUp([COMPONENT_1]);
+
+    const [row] = await readAuditLog({
+      workspaceId: WORKSPACE_ID,
+      entityType: "page_subscriber",
+      entityId: id,
+    });
+    expect(row?.action).toBe("page_subscriber.update");
+    expect(row?.metadata).toBeNull();
+  });
+
+  test("a late expiry of the earlier send leaves a resent link", async () => {
+    const first = await signUp([COMPONENT_1]);
+    const { id, token } = first;
+    if (!token) throw new Error("no link was written");
+    // as a send of 25 hours ago wrote it, in the whole seconds the row holds
+    const expiresAt = new Date(
+      Math.floor(Date.now() / 1000) * 1000 + (7 * 24 - 25) * 60 * 60 * 1000,
+    );
+    await db
+      .update(pageSubscriber)
+      .set({ expiresAt })
+      .where(eq(pageSubscriber.id, id))
+      .run();
+
+    const again = await signUp([COMPONENT_1]);
+    expect(again.sendLink).toBe(true);
+    expect(again.token).toBe(token);
+    const renewed = await read();
+
+    await expireSubscriberLink({ input: { id, token, expiresAt } });
+
+    expect(await read()).toEqual(renewed);
+  });
+});
+
+// ─── an unsent confirmation link ─────────────────────────────────────────────
+
+describe("an unsent confirmation link", () => {
+  const email = EMAILS.expireLink;
+  const read = () =>
+    db.query.pageSubscriber.findFirst({
+      where: eq(pageSubscriber.email, email),
+      with: { components: true },
+    });
+  const signUp = async () => {
+    const result = await upsertSelfSignupSubscriber({
       visitor: null,
       input: { email, pageId: PAGE_ID },
     });
+    const { id, token, expiresAt } = result;
+    if (!token || !expiresAt) throw new Error("no link was written");
+    return { id, token, expiresAt };
+  };
+  const hasLapsed = async () =>
+    ((await read())?.expiresAt?.getTime() ?? Number.NaN) <= Date.now();
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await db.delete(pageSubscriber).where(eq(pageSubscriber.email, email));
+  });
+
+  test("expires only the row that both the id and the token name", async () => {
+    const link = await signUp();
+    const before = await read();
+
+    await expireSubscriberLink({ input: { ...link, id: link.id + 1 } });
+    await expireSubscriberLink({
+      input: { ...link, token: crypto.randomUUID() },
+    });
+    expect(await read()).toEqual(before);
+
+    await expireSubscriberLink({ input: link });
+    expect(await hasLapsed()).toBe(true);
+  });
+
+  test("leaves a confirmed row as it is", async () => {
+    const link = await signUp();
     await db
       .update(pageSubscriber)
       .set({ acceptedAt: new Date() })
-      .where(eq(pageSubscriber.id, sub.id))
+      .where(eq(pageSubscriber.id, link.id))
       .run();
+    const before = await read();
 
-    const result = await hasPendingSubscriber({
-      visitor: null,
-      input: { email, pageId: PAGE_ID },
-    });
-    expect(result).toBe(false);
+    await expireSubscriberLink({ input: link });
+
+    expect(await read()).toEqual(before);
   });
 
-  test("returns false for an unsubscribed row", async () => {
-    const sub = await upsertSelfSignupSubscriber({
-      visitor: null,
-      input: { email, pageId: PAGE_ID },
-    });
+  test("leaves a link renewed meanwhile as it is", async () => {
+    const link = await signUp();
     await db
       .update(pageSubscriber)
-      .set({ unsubscribedAt: new Date() })
-      .where(eq(pageSubscriber.id, sub.id))
+      .set({ expiresAt: new Date(link.expiresAt.getTime() + 60_000) })
+      .where(eq(pageSubscriber.id, link.id))
       .run();
+    const before = await read();
 
-    const result = await hasPendingSubscriber({
+    await expireSubscriberLink({ input: link });
+
+    expect(await read()).toEqual(before);
+  });
+
+  test.each([
+    ["the same token", false],
+    ["a new token", true],
+  ])("a failed resend under %s", async (_, widens) => {
+    const input = { email, pageId: PAGE_ID };
+    await upsertSelfSignupSubscriber({
       visitor: null,
-      input: { email, pageId: PAGE_ID },
+      input: { ...input, componentIds: [COMPONENT_1] },
     });
-    expect(result).toBe(false);
+    const delivered = new Date("2099-01-01T00:00:00Z");
+    await db
+      .update(pageSubscriber)
+      .set({ expiresAt: delivered })
+      .where(eq(pageSubscriber.email, email))
+      .run();
+    const before = await read();
+    const link = await upsertSelfSignupSubscriber({
+      visitor: null,
+      input: {
+        ...input,
+        componentIds: [widens ? COMPONENT_2 : COMPONENT_1],
+      },
+    });
+
+    await sendOrExpireLink({ link, send: () => Promise.resolve(undefined) });
+
+    const after = await read();
+    expect(after?.token).toBe(before?.token);
+    expect(after?.expiresAt).toEqual(delivered);
+    expect(after?.components.map((c) => c.pageComponentId)).toEqual([
+      COMPONENT_1,
+    ]);
+    const [row] = await readAuditLog({
+      workspaceId: WORKSPACE_ID,
+      entityType: "page_subscriber",
+      entityId: link.id,
+    });
+    expect(row?.after?.expiresAt).toBe(delivered.toISOString());
+    expect(row?.metadata).toEqual({
+      confirmationEmail: "not_sent",
+      ...(widens ? { componentIds: [COMPONENT_1] } : {}),
+    });
+  });
+
+  test("a lost answer keeps the link, for another send at once", async () => {
+    const link = await signUp();
+    const lost = new SendAnswerLostError();
+
+    await expect(
+      sendOrExpireLink({ link, send: () => Promise.reject(lost) }),
+    ).rejects.toBe(lost);
+
+    const row = await read();
+    expect(row?.token).toBe(link.token);
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const left = (row?.expiresAt?.getTime() ?? 0) - Date.now();
+    expect(left).toBeLessThan(6 * DAY_MS);
+    expect(left).toBeGreaterThan(5.9 * DAY_MS);
+    const [audited] = await readAuditLog({
+      workspaceId: WORKSPACE_ID,
+      entityType: "page_subscriber",
+      entityId: link.id,
+    });
+    expect(audited?.changedFields).toEqual(["expiresAt"]);
+    expect(audited?.metadata).toEqual({ confirmationEmail: "answer_lost" });
+  });
+
+  test.each([
+    ["sent nothing", undefined, true],
+    ["sent it", true, false],
+  ])("after a send that %s", async (_, sent, lapsed) => {
+    const link = await signUp();
+
+    await sendOrExpireLink({ link, send: () => Promise.resolve(sent) });
+
+    expect(await hasLapsed()).toBe(lapsed);
+  });
+
+  test("a send that fails expires the link and fails on", async () => {
+    const link = await signUp();
+    const refused = new Error("refused");
+
+    await expect(
+      sendOrExpireLink({ link, send: () => Promise.reject(refused) }),
+    ).rejects.toBe(refused);
+    expect(await hasLapsed()).toBe(true);
+  });
+
+  test("the send's failure stands when the expiry fails too", async () => {
+    const link = await signUp();
+    const refused = new Error("refused");
+    const failedQuery = Object.assign(
+      new Error(`Failed query: update … params: ${link.token}`, {
+        cause: new Error("database down"),
+      }),
+      { query: "update …", params: [link.token] },
+    );
+    vi.spyOn(db, "transaction").mockRejectedValueOnce(failedQuery);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(
+      sendOrExpireLink({ link, send: () => Promise.reject(refused) }),
+    ).rejects.toBe(refused);
+    expect(inspect(logged.mock.calls)).toContain("database down");
+    expect(inspect(logged.mock.calls)).not.toContain(link.token);
   });
 });
 
@@ -1364,7 +1599,7 @@ describe("self-signup visitor gate", () => {
       }),
     ).rejects.toBeInstanceOf(UnauthorizedError);
     await expect(
-      hasPendingSubscriber({
+      upsertSelfSignupSubscriber({
         visitor: { queryPassword: "wrong" },
         input: { email, pageId: gatedPageId },
       }),

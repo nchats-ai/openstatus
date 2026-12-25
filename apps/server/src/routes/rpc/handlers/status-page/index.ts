@@ -55,6 +55,7 @@ import {
   countPageSubscribers,
   listPageSubscribers,
   unsubscribePageSubscriber,
+  sendOrExpireLink,
   sendSubscriberVerification,
   subscribeEmailInWorkspace,
 } from "@openstatus/services/page-subscriber";
@@ -1123,9 +1124,15 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
     const { subscriber, row } = result;
 
     try {
-      await sendSubscriberVerification({ subscriber });
+      await sendOrExpireLink({
+        link: subscriber,
+        send: () => sendSubscriberVerification({ subscriber }),
+      });
     } catch (err) {
-      console.error("Failed to send verification email:", err);
+      console.error(
+        "Failed to send verification email:",
+        withoutQueryParams(err),
+      );
     }
 
     return {

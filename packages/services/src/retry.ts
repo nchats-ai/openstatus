@@ -1,3 +1,4 @@
+import { MAX_CAUSE_DEPTH } from "@openstatus/utils/src/query-error";
 import { Cause, Effect, Exit, Schedule } from "effect";
 
 const RETRYABLE_CODES = new Set(["SQLITE_BUSY", "SQLITE_LOCKED"]);
@@ -15,7 +16,6 @@ const TRANSIENT_NETWORK_CODES = new Set([
 ]);
 const MAX_ATTEMPTS = 5;
 const BASE_DELAY_MS = 25;
-const MAX_CAUSE_DEPTH = 10;
 
 function hasCode(value: object): value is { code: unknown } {
   return "code" in value;

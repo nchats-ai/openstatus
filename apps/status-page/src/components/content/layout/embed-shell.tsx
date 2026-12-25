@@ -1,10 +1,17 @@
 "use client";
 
 import { cn } from "@openstatus/ui/lib/utils";
-import { cloneElement } from "react";
+import { cloneElement, createContext, useContext } from "react";
 
 import { ALL_EMBED_SECTIONS, useEmbed } from "@/hooks/use-embed";
 import type { EmbedSection } from "@/lib/embed-params";
+
+const InEmbed = createContext(false);
+
+/** Whether an embed's shell is around, without reading the address. */
+export function useInEmbed() {
+  return useContext(InEmbed);
+}
 
 export function EmbedShell({
   children,
@@ -27,7 +34,7 @@ export function EmbedShell({
       className={cn("group/embed", className)}
       {...hideAttrs}
     >
-      {children}
+      <InEmbed.Provider value={Boolean(mode)}>{children}</InEmbed.Provider>
     </div>
   );
 }

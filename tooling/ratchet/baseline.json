@@ -212,7 +212,6 @@
     "apps/dashboard/src/components/monitor-incidents/monitor-incident-row.tsx": 1,
     "apps/dashboard/src/components/status-reports/status-report-composer.tsx": 2,
     "apps/dashboard/src/components/status-reports/status-report-row.tsx": 1,
-    "apps/status-page/src/app/(status-page)/[domain]/[locale]/(public)/events/(view)/report/[id]/page.tsx": 1,
     "apps/web/src/app/api/og/_components/tracker.tsx": 1,
     "apps/web/src/content/shadcn-registry-example.tsx": 6,
     "packages/ui/src/components/blocks/status-banner.tsx": 1,
@@ -280,9 +279,6 @@
   "static-components": {
     "apps/web/src/app/api/og/_components/status-check.tsx": 1
   },
-  "immutability": {
-    "apps/status-page/src/app/(status-page)/[domain]/[locale]/(public)/client.tsx": 1
-  },
   "transition-all": {
     "apps/dashboard/src/components/common/overlay/popover-hint.tsx": 1,
     "apps/status-page/src/components/content/metric-card.tsx": 1,
@@ -306,8 +302,6 @@
     "apps/dashboard/src/components/content/nav/sidebar-nav.tsx": 1,
     "apps/dashboard/src/components/content/onboarding/layout.tsx": 2,
     "apps/dashboard/src/components/content/status-page/component-editor.tsx": 1,
-    "apps/status-page/src/app/global-error.tsx": 1,
-    "apps/status-page/src/components/content/layout/error-panel.tsx": 1,
     "apps/status-page/src/components/content/layout/section.tsx": 3,
     "apps/status-page/src/components/content/theme/explorer.tsx": 2,
     "apps/status-page/src/components/ui/data-table/data-table-pagination.tsx": 4,
@@ -348,7 +342,6 @@
     "apps/dashboard/src/components/content/status-page/component-editor.tsx": 2,
     "apps/dashboard/src/components/ui/data-table/data-table-action-bar.tsx": 2,
     "apps/dashboard/src/components/ui/data-table/data-table-column-header.tsx": 1,
-    "apps/status-page/src/components/common/button/destructive-ghost.tsx": 1,
     "apps/status-page/src/components/content/metric-card.tsx": 1,
     "apps/status-page/src/components/content/status/monitor-tabs.tsx": 1,
     "apps/status-page/src/components/ui/data-table/data-table-column-header.tsx": 1,

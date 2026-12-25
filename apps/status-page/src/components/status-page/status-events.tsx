@@ -10,15 +10,9 @@ import { ProcessMessage } from "@/components/content/process-message";
 
 // Re-export pass-through primitives that don't need glue.
 export {
-  StatusEvent,
-  StatusEventGroup,
-  StatusEventContent,
-  StatusEventTitle,
-  StatusEventTitleCheck,
   StatusEventAffected,
   StatusEventAffectedBadge,
   StatusEventDate,
-  StatusEventAside,
   StatusEventTimelineTitle,
   StatusEventTimelineMessage,
   StatusEventTimelineDot,

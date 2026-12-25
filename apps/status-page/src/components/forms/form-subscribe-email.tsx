@@ -2,34 +2,20 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { RouterOutputs } from "@openstatus/api";
-import { Checkbox } from "@openstatus/ui/components/ui/checkbox";
-import { Form } from "@openstatus/ui/components/ui/form";
-import {
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-} from "@openstatus/ui/components/ui/form";
-import { Input } from "@openstatus/ui/components/ui/input";
-import { isTRPCClientError } from "@trpc/client";
 import { useExtracted } from "next-intl";
-import { useTransition } from "react";
-import { useForm } from "react-hook-form";
-import { toast } from "sonner";
+import { useEffect, useState } from "react";
+import { useController, useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { BoardButton } from "@/components/content/board/button";
+import { Callout } from "@/components/content/board/callout";
 import {
-  FormCheckboxGroup,
-  FormCheckboxItem,
-  FormLabelHidden,
-  FormOptionsBox,
-  FormRoot,
-} from "@/components/content/form/fields";
-import {
-  StatusBlankContainer,
-  StatusBlankDescription,
-  StatusBlankTitle,
-} from "@/components/content/status/blank";
+  BoardForm,
+  FormText,
+  TextField,
+} from "@/components/content/board/form-parts";
+
+import { choosesNoService, ServicePicker } from "./service-picker";
 
 type Page = NonNullable<RouterOutputs["statusPage"]["get"]>;
 
@@ -43,208 +29,97 @@ export type FormValues = z.infer<typeof schema>;
 
 export function FormSubscribeEmail({
   page,
+  defaultEmail = "",
+  onEmailChange,
+  focusEmail = false,
   onSubmit,
-  ...props
-}: Omit<React.ComponentProps<"form">, "onSubmit" | "className" | "style"> & {
-  onSubmit: (values: FormValues) => Promise<void>;
-  onSubmitCallback?: () => void;
+}: {
   page?: Page | null;
+  /** What the visitor had typed before the form went away. */
+  defaultEmail?: string;
+  onEmailChange?: (email: string) => void;
+  /** Where the visitor comes back to the form to type another address. */
+  focusEmail?: boolean;
+  onSubmit: (values: FormValues) => Promise<void>;
 }) {
   const t = useExtracted();
-  const form = useForm<FormValues>({
+  const {
+    control,
+    register,
+    handleSubmit,
+    setFocus,
+    formState: { errors, isSubmitting },
+  } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      email: "",
+      email: defaultEmail,
       subscribeComponents: false,
       pageComponents: [],
     },
   });
-  const [isPending, startTransition] = useTransition();
+  const scoped = useController({ control, name: "subscribeComponents" }).field;
+  const services = useController({ control, name: "pageComponents" }).field;
+  const [failed, setFailed] = useState(false);
 
-  function submitAction(values: FormValues) {
-    if (isPending) return;
+  useEffect(() => {
+    if (focusEmail) setFocus("email");
+  }, [focusEmail, setFocus]);
 
-    startTransition(async () => {
-      try {
-        const promise = onSubmit(values);
-        toast.promise(promise, {
-          loading: t("Subscribing..."),
-          success: t("Subscribed"),
-          error: (error) => {
-            if (isTRPCClientError(error)) {
-              return error.message;
-            }
-            return t("Failed to subscribe");
-          },
-        });
-        await promise;
-      } catch (error) {
-        console.error(error);
-      }
-    });
+  async function submit(values: FormValues) {
+    setFailed(false);
+    try {
+      await onSubmit(values);
+    } catch {
+      setFailed(true);
+    }
   }
 
   return (
-    <Form {...form}>
-      <FormRoot stacked onSubmit={form.handleSubmit(submitAction)} {...props}>
-        <FormField
-          control={form.control}
-          name="email"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabelHidden>{t("Email")}</FormLabelHidden>
-              <FormControl>
-                <Input placeholder="subscribe@me.com" {...field} />
-              </FormControl>
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="subscribeComponents"
-          render={({ field }) => (
-            <FormCheckboxItem>
-              <FormControl>
-                <Checkbox
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                />
-              </FormControl>
-              <FormLabel>{t("Subscribe to specific components")}</FormLabel>
-            </FormCheckboxItem>
-          )}
-        />
-        {form.watch("subscribeComponents") && (
-          <FormOptionsBox>
-            {page?.trackers && page.trackers.length > 0 ? (
-              page.trackers.map((tracker) => {
-                if (tracker.type === "group") {
-                  const groupIds = tracker.components.map((c) => c.id);
-                  return (
-                    <FormCheckboxGroup key={tracker.groupId}>
-                      <FormField
-                        control={form.control}
-                        name="pageComponents"
-                        render={({ field }) => {
-                          const allChecked = groupIds.every((id) =>
-                            field.value?.includes(id),
-                          );
-                          const someChecked = groupIds.some((id) =>
-                            field.value?.includes(id),
-                          );
-                          return (
-                            <FormCheckboxItem>
-                              <FormControl>
-                                <Checkbox
-                                  checked={
-                                    allChecked
-                                      ? true
-                                      : someChecked
-                                        ? "indeterminate"
-                                        : false
-                                  }
-                                  onCheckedChange={(checked) => {
-                                    const value = field.value ?? [];
-                                    if (checked) {
-                                      field.onChange([
-                                        ...new Set([...value, ...groupIds]),
-                                      ]);
-                                    } else {
-                                      field.onChange(
-                                        value.filter(
-                                          (id) => !groupIds.includes(id),
-                                        ),
-                                      );
-                                    }
-                                  }}
-                                />
-                              </FormControl>
-                              <FormLabel>{tracker.groupName}</FormLabel>
-                            </FormCheckboxItem>
-                          );
-                        }}
-                      />
-                      {tracker.components.map((component) => (
-                        <FormField
-                          key={component.id}
-                          control={form.control}
-                          name="pageComponents"
-                          render={({ field }) => (
-                            <FormCheckboxItem indent="nested">
-                              <FormControl>
-                                <Checkbox
-                                  checked={field.value?.includes(component.id)}
-                                  onCheckedChange={(checked) => {
-                                    const value = field.value ?? [];
-                                    if (checked) {
-                                      field.onChange([...value, component.id]);
-                                    } else {
-                                      field.onChange(
-                                        value.filter(
-                                          (id) => id !== component.id,
-                                        ),
-                                      );
-                                    }
-                                  }}
-                                />
-                              </FormControl>
-                              <FormLabel>{component.name}</FormLabel>
-                            </FormCheckboxItem>
-                          )}
-                        />
-                      ))}
-                    </FormCheckboxGroup>
-                  );
-                }
-                return (
-                  <FormField
-                    key={tracker.component.id}
-                    control={form.control}
-                    name="pageComponents"
-                    render={({ field }) => (
-                      <FormCheckboxItem>
-                        <FormControl>
-                          <Checkbox
-                            checked={field.value?.includes(
-                              tracker.component.id,
-                            )}
-                            onCheckedChange={(checked) => {
-                              const value = field.value ?? [];
-                              if (checked) {
-                                field.onChange([
-                                  ...value,
-                                  tracker.component.id,
-                                ]);
-                              } else {
-                                field.onChange(
-                                  value.filter(
-                                    (id) => id !== tracker.component.id,
-                                  ),
-                                );
-                              }
-                            }}
-                          />
-                        </FormControl>
-                        <FormLabel>{tracker.component.name}</FormLabel>
-                      </FormCheckboxItem>
-                    )}
-                  />
-                );
-              })
-            ) : (
-              <StatusBlankContainer>
-                <StatusBlankTitle>
-                  {t("No components to subscribe to")}
-                </StatusBlankTitle>
-                <StatusBlankDescription>
-                  {t("This page has no components to subscribe to.")}
-                </StatusBlankDescription>
-              </StatusBlankContainer>
-            )}
-          </FormOptionsBox>
-        )}
-      </FormRoot>
-    </Form>
+    <BoardForm noValidate onSubmit={handleSubmit(submit)}>
+      <FormText>
+        {t("We send one e-mail for each notice published on this page.")}
+      </FormText>
+      {failed ? (
+        <Callout kind="err">
+          {t("It could not be saved. Try again in a moment.")}
+        </Callout>
+      ) : null}
+      <TextField
+        label={t("Your e-mail")}
+        type="email"
+        autoComplete="email"
+        bad={!!errors.email}
+        hint={
+          errors.email
+            ? t("Type a valid e-mail, such as name@company.com.")
+            : t(
+                "You get a link to confirm, and you can unsubscribe whenever you like.",
+              )
+        }
+        defaultValue={defaultEmail}
+        {...register("email", {
+          onChange: (event) => onEmailChange?.(event.target.value),
+        })}
+      />
+      <ServicePicker
+        trackers={page?.trackers}
+        scoped={scoped.value}
+        onScopedChange={scoped.onChange}
+        value={services.value}
+        onValueChange={services.onChange}
+      />
+      <BoardButton
+        type="submit"
+        variant="primary"
+        icon="mail"
+        busy={isSubmitting}
+        disabled={choosesNoService({
+          subscribeComponents: scoped.value,
+          pageComponents: services.value,
+        })}
+      >
+        {t("Get e-mails")}
+      </BoardButton>
+    </BoardForm>
   );
 }

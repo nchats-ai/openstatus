@@ -18,10 +18,8 @@ import { LocaleSwitcher } from "@/components/locale-switcher";
 import { useStatusPage } from "@/components/status-page/floating-button";
 import { ThemeSwitcher } from "@/components/themes/theme-switcher";
 import { useEmbed } from "@/hooks/use-embed";
+import { SOURCE_URL } from "@/lib/source-url";
 import { useTRPC } from "@/lib/trpc/client";
-
-/** AGPL-3.0 §13: visitors are offered the source of the version they use. */
-const SOURCE_URL = "https://github.com/nchats-ai/openstatus";
 
 export function Footer(
   props: Omit<React.ComponentProps<"footer">, "className" | "style">,
@@ -45,7 +43,7 @@ export function Footer(
   return (
     <PageFooter {...props}>
       <PageFooterContent>
-        <Stack>
+        <Stack gap="2">
           {!page.whiteLabel ? (
             <StatusPagePoweredBy>
               <Link

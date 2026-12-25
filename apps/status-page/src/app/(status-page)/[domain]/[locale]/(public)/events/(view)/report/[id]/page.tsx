@@ -1,77 +1,150 @@
 "use client";
 
-import { Stack } from "@openstatus/ui/components/custom/stack";
+import type { StatusReportUpdateType } from "@openstatus/ui/components/blocks/status.types";
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "next/navigation";
+import { useExtracted, useLocale } from "next-intl";
+import { notFound, useParams } from "next/navigation";
 
-import ReportNotFound from "@/app/(status-page)/[domain]/[locale]/(public)/events/(view)/report/not-found";
-import { ButtonBack } from "@/components/common/button/back";
-import { ButtonCopyLink } from "@/components/common/button/copy-link";
-import { PageToolbar } from "@/components/content/layout/page-shell";
-import { StatusEventTitleInline } from "@/components/content/status/blocks";
 import {
-  StatusEvent,
-  StatusEventAffected,
-  StatusEventAffectedBadge,
-  StatusEventAside,
-  StatusEventContent,
-  StatusEventDate,
-  StatusEventTimelineReport,
-  StatusEventTitleCheck,
-} from "@/components/status-page/status-events";
-import { updatesWithImpactChanges } from "@/lib/report-impacts";
+  BackLink,
+  EventActions,
+} from "@/app/(status-page)/[domain]/[locale]/(public)/events/_components/event-parts";
+import { Fact, Facts } from "@/components/content/board/facts";
+import { SoloLoadError } from "@/components/content/board/load-error";
+import {
+  PillRow,
+  ServiceChip,
+  StagePill,
+  StatePill,
+} from "@/components/content/board/pills";
+import { BoardFrame } from "@/components/content/board/shell";
+import { SoloLoading } from "@/components/content/board/solo";
+import { Statement } from "@/components/content/board/statement";
+import { UpdatesCard } from "@/components/content/board/timeline";
+import { useStatusPage } from "@/components/status-page/floating-button";
+import { shortDateAndClock } from "@/lib/event-time";
+import { eventDuration, reportLook, reportView } from "@/lib/event-view";
+import { formatClock, formatStamp, isSameDay } from "@/lib/formatter";
+import type { Tone } from "@/lib/home-summary";
 import { useTRPC } from "@/lib/trpc/client";
 
+const DOT: Record<StatusReportUpdateType, Tone> = {
+  investigating: "bad",
+  identified: "warn",
+  monitoring: "info",
+  resolved: "ok",
+};
+
 export default function ReportPage() {
+  const t = useExtracted();
+  const locale = useLocale();
+  const { timezone } = useStatusPage();
   const trpc = useTRPC();
   const { id, domain } = useParams<{ id: string; domain: string }>();
-  const { data: report } = useQuery(
+  const {
+    data: report,
+    isError,
+    refetch,
+  } = useQuery(
     trpc.statusPage.getReport.queryOptions({ id: Number(id), slug: domain }),
   );
 
-  if (!report) return <ReportNotFound />;
+  // null is the server's "no such report"; a failed read leaves nothing
+  if (report === null) notFound();
+  if (!report) {
+    return isError ? (
+      <SoloLoadError onRetry={() => void refetch()} />
+    ) : (
+      <SoloLoading />
+    );
+  }
 
-  const updates = report.statusReportUpdates.sort(
-    (a, b) => b.date.getTime() - a.date.getTime(),
-  );
-  const firstUpdate = updates[updates.length - 1];
-  const lastUpdate = updates[0];
+  const view = reportView(report);
+  const stamp = (date: Date) => formatStamp(date, locale, timezone);
+  // the facts carry the date: an update of that day needs the time alone
+  const updateTime = (date: Date) =>
+    isSameDay(date, view.startedAt, timezone)
+      ? formatClock(date, locale, timezone)
+      : shortDateAndClock(date, locale, timezone);
 
-  const updatesWithImpacts = updatesWithImpactChanges(report);
-
-  // HACKY: LEGACY: only resolved via report and not via report update
-  const isReportResolvedOnly =
-    report.status === "resolved" && lastUpdate?.status !== "resolved";
+  const facts = [{ label: t("Started"), value: stamp(view.startedAt) }];
+  if (view.resolvedAt) {
+    facts.push(
+      { label: t("Resolved"), value: stamp(view.resolvedAt) },
+      {
+        label: t("Duration"),
+        value: eventDuration(view.startedAt, view.resolvedAt),
+      },
+    );
+  } else {
+    facts.push({ label: t("Latest update"), value: stamp(view.latestAt) });
+  }
 
   return (
-    <Stack gap="4">
-      <PageToolbar>
-        <ButtonBack href="../" />
-        <ButtonCopyLink />
-      </PageToolbar>
-      <StatusEvent>
-        <StatusEventAside>
-          <StatusEventDate
-            date={firstUpdate?.date ?? report.createdAt ?? new Date()}
-          />
-        </StatusEventAside>
-        <StatusEventContent hoverable={false}>
-          <StatusEventTitleInline>
-            {report.title}
-            {isReportResolvedOnly ? <StatusEventTitleCheck /> : null}
-          </StatusEventTitleInline>
-          {report.statusReportsToPageComponents.length > 0 ? (
-            <StatusEventAffected>
-              {report.statusReportsToPageComponents.map((affected) => (
-                <StatusEventAffectedBadge key={affected.pageComponent.id}>
-                  {affected.pageComponent.name}
-                </StatusEventAffectedBadge>
-              ))}
-            </StatusEventAffected>
-          ) : null}
-          <StatusEventTimelineReport updates={updatesWithImpacts} />
-        </StatusEventContent>
-      </StatusEvent>
-    </Stack>
+    <BoardFrame
+      statement={
+        <Statement
+          long
+          {...reportLook(view)}
+          eyebrow={t("Incident")}
+          title={report.title}
+          back={<BackLink />}
+          actions={<EventActions />}
+        >
+          <PillRow>
+            <StagePill stage={view.stage} />
+          </PillRow>
+          <Facts>
+            {facts.map((fact) => (
+              <Fact key={fact.label} label={fact.label}>
+                {fact.value}
+              </Fact>
+            ))}
+            {view.affected.length > 0 ? (
+              <Fact label={t("Affected services")}>
+                <PillRow>
+                  {view.affected.map((service) =>
+                    service.impact ? (
+                      <StatePill
+                        key={service.id}
+                        name={service.name}
+                        state={service.impact}
+                      />
+                    ) : (
+                      <ServiceChip key={service.id}>{service.name}</ServiceChip>
+                    ),
+                  )}
+                </PillRow>
+              </Fact>
+            ) : null}
+          </Facts>
+        </Statement>
+      }
+    >
+      <UpdatesCard
+        title={t("Updates")}
+        order={t("Newest first")}
+        updates={view.updates.map((update) => ({
+          id: update.id,
+          date: update.date,
+          time: updateTime(update.date),
+          dot: DOT[update.status],
+          pill: <StagePill stage={update.status} />,
+          message: update.message,
+          impacts:
+            update.impactChanges.length > 0 ? (
+              <PillRow>
+                {update.impactChanges.map((change) => (
+                  <StatePill
+                    key={change.name}
+                    name={change.name}
+                    state={change.impact}
+                  />
+                ))}
+              </PillRow>
+            ) : null,
+        }))}
+      />
+    </BoardFrame>
   );
 }
