@@ -56,6 +56,7 @@ const DECL =
   /^(?:export )?(?:async )?function\*?\s*(\w+)|^(?:export )?const (\w+)\s*=/;
 const ACTION = /\baction:\s*([^,]*),/g;
 const EMITS = /\bemit(?:Events?|\w+Changed)\(/;
+const AUDITS = /\bemitAudits?\(/;
 
 /** Top-level functions that pass a literal action to `emitAudit`. */
 function auditedFunctions(): Audited[] {
@@ -83,7 +84,7 @@ function auditedFunctions(): Audited[] {
     }
     for (const { name, lines } of bodies) {
       const body = lines.join("\n");
-      if (!body.includes("emitAudit(")) continue;
+      if (!AUDITS.test(body)) continue;
       const entities = new Set<string>();
       for (const action of body.matchAll(ACTION)) {
         for (const literal of action[1].matchAll(/"(\w+)\.\w+"/g)) {

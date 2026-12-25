@@ -9,7 +9,10 @@ import {
 } from "./fixtures";
 import { type InstatusImportConfig, createInstatusProvider } from "./provider";
 
-function createMockFetch(options?: { failAuth?: boolean }) {
+function createMockFetch(options?: {
+  failAuth?: boolean;
+  subscribers?: typeof MOCK_SUBSCRIBERS;
+}) {
   return (input: string | URL | Request): Promise<Response> => {
     const url = typeof input === "string" ? input : input.toString();
 
@@ -48,8 +51,9 @@ function createMockFetch(options?: { failAuth?: boolean }) {
     }
     if (url.match(/\/v2\/[^/]+\/subscribers(\?|$)/)) {
       const pageParam = new URL(url).searchParams.get("page");
+      const subscribers = options?.subscribers ?? MOCK_SUBSCRIBERS;
       return Promise.resolve(
-        Response.json(pageParam === "1" || !pageParam ? MOCK_SUBSCRIBERS : []),
+        Response.json(pageParam === "1" || !pageParam ? subscribers : []),
       );
     }
 
@@ -133,6 +137,29 @@ describe("InstatusImportProvider", () => {
 
     // 2 email subscribers (phone, webhook, and empty all skipped)
     expect(findPhase("subscribers")?.resources).toHaveLength(2);
+  });
+
+  it("reports a subscriber whose chosen services are all gone", async () => {
+    const prev = globalThis.fetch;
+    const subscribers = [
+      { ...MOCK_SUBSCRIBERS[0], all: false, components: [] },
+    ];
+    globalThis.fetch = createMockFetch({ subscribers }) as typeof fetch;
+
+    const summary = await createInstatusProvider().run({
+      apiKey: "test-key",
+      workspaceId: 1,
+      dryRun: true,
+    });
+    globalThis.fetch = prev;
+
+    expect(
+      summary.phases.find((p) => p.phase === "subscribers")?.resources,
+    ).toEqual([]);
+    expect(summary.errors).toContainEqual(
+      expect.stringContaining("1 subscriber who follows no service"),
+    );
+    expect(summary.errors.join(" ")).not.toContain("non-email");
   });
 
   it("filters by instatusPageId when provided", async () => {

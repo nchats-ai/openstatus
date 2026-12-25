@@ -46,8 +46,11 @@ export default function ManagePage() {
       token,
     }),
   );
+  // a refused save may mean the subscription ended meanwhile
   const update = useMutation(
-    trpc.statusPage.updateSubscription.mutationOptions({}),
+    trpc.statusPage.updateSubscription.mutationOptions({
+      onError: () => void refetch(),
+    }),
   );
   const unsubscribe = useMutation(
     trpc.statusPage.unsubscribe.mutationOptions({

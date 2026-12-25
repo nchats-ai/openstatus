@@ -64,6 +64,7 @@ export function createInstatusProvider(): ImportProvider<InstatusImportConfig> {
       }
 
       let skippedSubscribers = 0;
+      let subscribersWithoutService = 0;
       const allPartitionWarnings: string[] = [];
 
       for (const pg of pages) {
@@ -167,6 +168,8 @@ export function createInstatusProvider(): ImportProvider<InstatusImportConfig> {
               status: "created",
               data: mapped,
             });
+          } else if (sub.email) {
+            subscribersWithoutService++;
           } else {
             skippedSubscribers++;
           }
@@ -182,6 +185,11 @@ export function createInstatusProvider(): ImportProvider<InstatusImportConfig> {
       if (skippedSubscribers > 0) {
         errors.push(
           `Only email subscribers are supported. ${skippedSubscribers} non-email subscriber${skippedSubscribers === 1 ? " was" : "s were"} skipped.`,
+        );
+      }
+      if (subscribersWithoutService > 0) {
+        errors.push(
+          `${subscribersWithoutService} subscriber${subscribersWithoutService === 1 ? " who follows no service was" : "s who follow no service were"} skipped, as importing without one means the whole page.`,
         );
       }
 

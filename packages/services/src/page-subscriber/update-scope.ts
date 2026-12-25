@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "@openstatus/db";
+import { and, eq, inArray, isNull } from "@openstatus/db";
 import {
   pageComponent,
   pageSubscriber,
@@ -69,6 +69,22 @@ export async function updateSubscriberScope(args: {
       }
     }
 
+    const before = selectPageSubscriberSchema.parse(row);
+    const updated = await tx
+      .update(pageSubscriber)
+      .set({ updatedAt: new Date() })
+      .where(
+        and(
+          eq(pageSubscriber.id, row.id),
+          isNull(pageSubscriber.unsubscribedAt),
+        ),
+      )
+      .returning()
+      .get();
+    // ended since the lookup above, as when its last service was deleted
+    if (!updated) throw new ValidationError("Subscription is unsubscribed");
+    const after = selectPageSubscriberSchema.parse(updated);
+
     await tx
       .delete(pageSubscriberToPageComponent)
       .where(eq(pageSubscriberToPageComponent.pageSubscriberId, row.id))
@@ -85,15 +101,6 @@ export async function updateSubscriberScope(args: {
         )
         .run();
     }
-
-    const before = selectPageSubscriberSchema.parse(row);
-    const updated = await tx
-      .update(pageSubscriber)
-      .set({ updatedAt: new Date() })
-      .where(eq(pageSubscriber.id, row.id))
-      .returning()
-      .get();
-    const after = selectPageSubscriberSchema.parse(updated ?? row);
 
     const auditCtx: ServiceContext = {
       workspace: pageData.workspace,

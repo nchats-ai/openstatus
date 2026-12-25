@@ -1,12 +1,17 @@
 import { db, eq } from "@openstatus/db";
-import { page, pageComponent } from "@openstatus/db/src/schema";
+import {
+  page,
+  pageComponent,
+  pageSubscriber,
+  pageSubscriberToPageComponent,
+} from "@openstatus/db/src/schema";
 import {
   createMonitor,
   createPage,
   createPageComponent,
   createWorkspace,
 } from "@openstatus/db/src/test/factories";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
 import { app } from "@/index";
 
@@ -197,6 +202,70 @@ describe("partial updates", () => {
     expect(res.status).toBe(200);
     expect(before).toHaveLength(2);
     expect(await getComponents(id)).toEqual(before);
+  });
+
+  async function subscribeTo(pageId: number, pageComponentId: number) {
+    const subscriber = await db
+      .insert(pageSubscriber)
+      .values({
+        pageId,
+        email: `${crypto.randomUUID()}@example.com`,
+        acceptedAt: new Date(),
+      })
+      .returning()
+      .get();
+    await db
+      .insert(pageSubscriberToPageComponent)
+      .values({ pageSubscriberId: subscriber.id, pageComponentId });
+    return subscriber.id;
+  }
+
+  async function endedAt(subscriberId: number) {
+    const row = await db
+      .select()
+      .from(pageSubscriber)
+      .where(eq(pageSubscriber.id, subscriberId))
+      .get();
+    return row?.unsubscribedAt;
+  }
+
+  test("removing a monitor ends the subscription that chose only it", async () => {
+    const { id } = await createPageWithMonitors();
+    const [first, second] = await getComponents(id);
+    if (!first?.monitorId || !second?.monitorId) throw new Error("no monitors");
+    const removed = await subscribeTo(id, first.id);
+    const kept = await subscribeTo(id, second.id);
+
+    const res = await put(id, { monitors: [second.monitorId] });
+
+    expect(res.status).toBe(200);
+    expect(await endedAt(removed)).toBeInstanceOf(Date);
+    expect(await endedAt(kept)).toBeNull();
+  });
+
+  test("a failure midway leaves the components as they were", async () => {
+    const { id } = await createPageWithMonitors();
+    const before = await getComponents(id);
+    const [first, second] = before;
+    if (!first || !second?.monitorId) throw new Error("no monitors");
+    const subscriber = await subscribeTo(id, first.id);
+    // fails after the removal and the upserts, before the commit
+    const run = db.transaction.bind(db);
+    const transaction = vi
+      .spyOn(db, "transaction")
+      .mockImplementationOnce((write) =>
+        run(async (tx) => {
+          await write(tx);
+          throw new Error("failure after the writes");
+        }),
+      );
+
+    const res = await put(id, { monitors: [second.monitorId] });
+    transaction.mockRestore();
+
+    expect(res.status).toBe(500);
+    expect(await getComponents(id)).toEqual(before);
+    expect(await endedAt(subscriber)).toBeNull();
   });
 
   test("an empty monitors list removes the monitor components", async () => {

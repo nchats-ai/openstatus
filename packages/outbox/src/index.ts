@@ -19,7 +19,7 @@ export type {
 export { defineKind } from "./kind";
 export { enqueue } from "./enqueue";
 export { cancel, cancelMany } from "./cancel";
-export { forget, forgetMany } from "./forget";
+export { chunk, forget, forgetMany } from "./forget";
 export { countBySubject } from "./count";
 export { createStore } from "./store";
 export { createOutbox } from "./runtime";

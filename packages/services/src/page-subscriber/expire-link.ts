@@ -1,5 +1,6 @@
-import { and, eq, isNull } from "@openstatus/db";
+import { and, eq, inArray, isNull } from "@openstatus/db";
 import {
+  pageComponent,
   pageSubscriber,
   pageSubscriberToPageComponent,
   selectPageSubscriberSchema,
@@ -36,7 +37,8 @@ function afterFailedSend(input: ExpireSubscriberLinkInput) {
  *
  * - Not sent: the row is again as it was, so a link sent before keeps working
  *   for the services it was sent for. A row that is new or started anew has no
- *   such link, and its own expires.
+ *   such link, and its own expires. Services deleted meanwhile are not restored,
+ *   and the row ends when none of its earlier ones is left.
  * - Sent or not, the answers were lost: the link and its services stay, and its
  *   expiry goes back by the resend interval. The e-mail service drops the next
  *   request's message if it is the same and the lost one arrived. If it is
@@ -61,11 +63,39 @@ export async function expireSubscriberLink(args: {
   if (!resolved || resolved.row.id !== input.id) return;
   const { row, pageData } = resolved;
 
+  // The services changed if, and only if, the token did.
+  const earlierIds =
+    !input.answerLost && input.earlier && input.earlier.token !== input.token
+      ? input.earlier.componentIds
+      : undefined;
+
   await withTransaction(dbOnlyContext(args.db), async (tx) => {
+    // Some of the earlier services may have been deleted since.
+    const restoredIds = earlierIds?.length
+      ? (
+          await tx
+            .select({ id: pageComponent.id })
+            .from(pageComponent)
+            .where(
+              and(
+                inArray(pageComponent.id, earlierIds),
+                eq(pageComponent.pageId, row.pageId),
+              ),
+            )
+            .all()
+        ).map((c) => c.id)
+      : earlierIds;
+    // With none left, restoring the row would widen it to the whole page.
+    const emptied = !!earlierIds?.length && restoredIds?.length === 0;
+
     const before = selectPageSubscriberSchema.parse(row);
     const updated = await tx
       .update(pageSubscriber)
-      .set({ ...afterFailedSend(input), updatedAt: new Date() })
+      .set({
+        ...afterFailedSend(input),
+        ...(emptied ? { unsubscribedAt: new Date() } : {}),
+        updatedAt: new Date(),
+      })
       .where(
         and(
           eq(pageSubscriber.id, row.id),
@@ -80,22 +110,17 @@ export async function expireSubscriberLink(args: {
     if (!updated) return;
     const after = selectPageSubscriberSchema.parse(updated);
 
-    // The services changed if, and only if, the token did.
-    const earlierIds =
-      !input.answerLost && input.earlier && input.earlier.token !== input.token
-        ? input.earlier.componentIds
-        : undefined;
-    if (earlierIds) {
+    if (restoredIds) {
       await tx
         .delete(pageSubscriberToPageComponent)
         .where(eq(pageSubscriberToPageComponent.pageSubscriberId, row.id))
         .run();
     }
-    if (earlierIds && earlierIds.length > 0) {
+    if (restoredIds && restoredIds.length > 0) {
       await tx
         .insert(pageSubscriberToPageComponent)
         .values(
-          earlierIds.map((id) => ({
+          restoredIds.map((id) => ({
             pageSubscriberId: row.id,
             pageComponentId: id,
           })),
@@ -118,7 +143,8 @@ export async function expireSubscriberLink(args: {
       after: afterSnap,
       metadata: {
         confirmationEmail: input.answerLost ? "answer_lost" : "not_sent",
-        ...(earlierIds ? { componentIds: earlierIds } : {}),
+        ...(restoredIds ? { componentIds: restoredIds } : {}),
+        ...(emptied ? { reason: "components_deleted" } : {}),
       },
     });
   });

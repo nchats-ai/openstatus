@@ -28,3 +28,7 @@ async function auditEach(args: { tx: DB; ctx: ServiceContext; ids: number[] }) {
 async function auditInOuterTx(outerTx: DB, ctx: ServiceContext) {
   await emitAudit(outerTx, ctx, {});
 }
+
+async function auditManyInTx(tx: DB, ctx: ServiceContext) {
+  await emitAudits(tx, ctx, []);
+}

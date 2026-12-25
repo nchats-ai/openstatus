@@ -1,13 +1,18 @@
-import { FUNCTION_TYPES, calleeName, boundNames } from "../lib/ast.js";
+import {
+  AUDIT_EMITTERS,
+  FUNCTION_TYPES,
+  calleeName,
+  boundNames,
+} from "../lib/ast.js";
 
 // `tx`, `rtx`, `outerTx`: the transaction, not `ctx` or another db handle.
 const TX_NAME = /^r?tx$|[a-z]Tx$/;
 /**
- * The audit row must commit with the mutation: `emitAudit` takes the
- * transaction handed to the enclosing callback or `*InTx` helper (directly or
- * destructured from its args) and named for it, never the module `db`,
- * `ctx.db` or a `db` parameter. Member expressions (`opts.tx`) are rejected
- * on purpose.
+ * The audit row must commit with the mutation: `emitAudit` (and `emitAudits`)
+ * takes the transaction handed to the enclosing callback or `*InTx` helper
+ * (directly or destructured from its args) and named for it, never the module
+ * `db`, `ctx.db` or a `db` parameter. Member expressions (`opts.tx`) are
+ * rejected on purpose.
  */
 export default {
   meta: {
@@ -35,7 +40,7 @@ export default {
         boundNames(node.id, params);
       },
       CallExpression(node) {
-        if (calleeName(node) !== "emitAudit") return;
+        if (!AUDIT_EMITTERS.includes(calleeName(node))) return;
         const arg = node.arguments[0];
         if (!arg) return;
         const name = arg.type === "Identifier" ? arg.name : null;

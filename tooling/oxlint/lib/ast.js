@@ -6,6 +6,9 @@ export const FUNCTION_TYPES = [
   "ArrowFunctionExpression",
 ];
 
+/** The calls that record an audit row. */
+export const AUDIT_EMITTERS = ["emitAudit", "emitAudits"];
+
 export function calleeName(node) {
   const callee = node.callee;
   if (!callee) return null;

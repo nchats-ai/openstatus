@@ -14,6 +14,7 @@ import { type ServiceContext, withTransaction } from "../context";
 import { NotFoundError } from "../errors";
 import { resolveOpenMonitorIncidents } from "../monitor-incident/internal";
 import { monitorSubjectKey } from "../notification/kinds";
+import { removePageComponents } from "../page-component/internal";
 import { emitEvents } from "../webhook/emit";
 import { monitorAuditSnapshot } from "./internal";
 import { DeleteMonitorInput, DeleteMonitorsInput } from "./schemas";
@@ -61,9 +62,16 @@ export async function deleteMonitor(args: {
       .delete(notificationsToMonitors)
       .where(eq(notificationsToMonitors.monitorId, existing.id));
     const components = await tx
-      .delete(pageComponent)
-      .where(eq(pageComponent.monitorId, existing.id))
-      .returning({ id: pageComponent.id });
+      .select({ id: pageComponent.id })
+      .from(pageComponent)
+      .where(
+        and(
+          eq(pageComponent.monitorId, existing.id),
+          eq(pageComponent.workspaceId, ctx.workspace.id),
+        ),
+      )
+      .all();
+    await removePageComponents({ tx, ctx, ids: components.map((c) => c.id) });
     // Also tear down `privateLocationToMonitors` — this join table was
     // previously left behind on soft-delete, leaving orphaned
     // `(privateLocationId, monitorId)` rows pointing at a tombstoned
@@ -146,14 +154,16 @@ export async function deleteMonitors(args: {
       .delete(notificationsToMonitors)
       .where(inArray(notificationsToMonitors.monitorId, ids));
     const components = await tx
-      .delete(pageComponent)
+      .select({ id: pageComponent.id })
+      .from(pageComponent)
       .where(
         and(
           inArray(pageComponent.monitorId, ids),
           eq(pageComponent.workspaceId, ctx.workspace.id),
         ),
       )
-      .returning({ id: pageComponent.id });
+      .all();
+    await removePageComponents({ tx, ctx, ids: components.map((c) => c.id) });
     // Match the single-delete cleanup — bulk soft-delete also has to
     // strip `privateLocationToMonitors` so scheduling queries don't
     // keep routing probes to tombstoned monitors.

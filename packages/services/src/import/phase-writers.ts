@@ -996,6 +996,16 @@ export async function writeSubscribersPhase(
         )
         .get();
 
+      // distinct source ids can collapse onto one internal component —
+      // dedupe to respect the composite PK
+      const componentIds = [
+        ...new Set(
+          data.sourceComponentIds
+            .map((sourceId) => componentIdMap.get(sourceId))
+            .filter((id): id is number => id != null),
+        ),
+      ];
+
       if (existing) {
         resource.openstatusId = existing.id;
         resource.status = "skipped";
@@ -1004,74 +1014,85 @@ export async function writeSubscribersPhase(
         // set may be incomplete, and the composite PK on
         // `(pageSubscriberId, pageComponentId)` makes the re-insert a
         // no-op for pairs that already exist.
-        const reconciliationLinks = data.sourceComponentIds
-          .map((sourceId) => componentIdMap.get(sourceId))
-          .filter((id): id is number => id != null)
-          .map((pageComponentId) => ({
-            pageSubscriberId: existing.id,
-            pageComponentId,
-          }));
-        if (reconciliationLinks.length > 0) {
-          await tx
+        if (componentIds.length === 0) continue;
+        // no links means the whole page, which a link would narrow
+        await atomically(pc, async (rtx) => {
+          const chosen = await rtx
+            .select()
+            .from(pageSubscriberToPageComponent)
+            .where(
+              eq(pageSubscriberToPageComponent.pageSubscriberId, existing.id),
+            )
+            .get();
+          if (!chosen) return;
+          await rtx
             .insert(pageSubscriberToPageComponent)
-            .values(reconciliationLinks)
+            .values(
+              componentIds.map((pageComponentId) => ({
+                pageSubscriberId: existing.id,
+                pageComponentId,
+              })),
+            )
             .onConflictDoNothing();
-        }
+        });
         continue;
       }
 
-      const [inserted] = await tx
-        .insert(pageSubscriber)
-        .values({
-          email,
-          pageId,
-          channelType: "email",
-          source: "import",
-          token: crypto.randomUUID(),
-          acceptedAt: data.confirmed ? new Date() : undefined,
-        })
-        .returning();
-
-      if (!inserted) {
+      // Without any of its chosen services it would follow the whole page.
+      if (data.sourceComponentIds.length > 0 && componentIds.length === 0) {
         resource.status = "failed";
-        resource.error = "Insert returned no result";
+        resource.error = "None of the services it follows was imported";
         continue;
       }
 
-      const componentLinks: Array<{
-        pageSubscriberId: number;
-        pageComponentId: number;
-      }> = [];
-      for (const sourceCompId of data.sourceComponentIds) {
-        const osCompId = componentIdMap.get(sourceCompId);
-        if (osCompId) {
-          componentLinks.push({
-            pageSubscriberId: inserted.id,
-            pageComponentId: osCompId,
-          });
+      // A row left without its links would follow the whole page.
+      const subscriberId = await atomically(pc, async (rtx) => {
+        const [inserted] = await rtx
+          .insert(pageSubscriber)
+          .values({
+            email,
+            pageId,
+            channelType: "email",
+            source: "import",
+            token: crypto.randomUUID(),
+            acceptedAt: data.confirmed ? new Date() : undefined,
+          })
+          .returning();
+
+        if (!inserted) throw new Error("Insert returned no result");
+
+        if (componentIds.length > 0) {
+          await rtx.insert(pageSubscriberToPageComponent).values(
+            componentIds.map((pageComponentId) => ({
+              pageSubscriberId: inserted.id,
+              pageComponentId,
+            })),
+          );
         }
-      }
-      if (componentLinks.length > 0) {
-        await tx.insert(pageSubscriberToPageComponent).values(componentLinks);
-      }
 
-      resource.openstatusId = inserted.id;
-      resource.status = "created";
+        // Strip `token` — it's the unsubscribe / management capability
+        // link. Everything else on the row is fine to audit.
+        const { token: _token, ...safe } = inserted;
+        await emitAudit(rtx, ctx, {
+          action: "page_subscriber.create",
+          entityType: "page_subscriber",
+          entityId: inserted.id,
+          metadata: auditMeta(pc, {
+            sourceId: resource.sourceId,
+            pageId,
+            email,
+          }),
+          after: safe,
+        });
 
-      // Strip `token` — it's the unsubscribe / management capability
-      // link. Everything else on the row is fine to audit.
-      const { token: _token, ...safe } = inserted;
-      await emitAudit(tx, ctx, {
-        action: "page_subscriber.create",
-        entityType: "page_subscriber",
-        entityId: inserted.id,
-        metadata: auditMeta(pc, {
-          sourceId: resource.sourceId,
-          pageId,
-          email,
-        }),
-        after: safe,
+        return inserted.id;
       });
+
+      resource.openstatusId = subscriberId;
+      resource.status = "created";
+      if (data.sourceComponentIds.some((id) => !componentIdMap.has(id))) {
+        resource.error = "Some of the services it follows were not imported";
+      }
     } catch (err) {
       resource.status = "failed";
       resource.error = err instanceof Error ? err.message : String(err);

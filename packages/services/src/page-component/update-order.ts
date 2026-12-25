@@ -9,6 +9,7 @@ import { type EmittableEvent, emitEvents } from "../webhook/emit";
 import {
   assertNoPublicHeartbeat,
   assertPageInWorkspace,
+  removePageComponents,
   validateMonitorIds,
 } from "./internal";
 import { UpdatePageComponentOrderInput } from "./schemas";
@@ -213,26 +214,15 @@ export async function updatePageComponentOrder(args: {
       ...removedMonitorComponents,
       ...removedStaticComponents,
     ];
-    if (removedComponentIds.length > 0) {
-      await tx
-        .delete(pageComponent)
-        .where(
-          and(
-            eq(pageComponent.pageId, input.pageId),
-            eq(pageComponent.workspaceId, ctx.workspace.id),
-            inArray(pageComponent.id, removedComponentIds),
-          ),
-        );
-
-      for (const row of removedComponents) {
-        await emitAudit(tx, ctx, {
-          action: "page_component.delete",
-          entityType: "page_component",
-          entityId: row.id,
-          before: row,
-        });
-        componentEvent("deleted", row.id);
-      }
+    await removePageComponents({ tx, ctx, ids: removedComponentIds });
+    for (const row of removedComponents) {
+      await emitAudit(tx, ctx, {
+        action: "page_component.delete",
+        entityType: "page_component",
+        entityId: row.id,
+        before: row,
+      });
+      componentEvent("deleted", row.id);
     }
 
     // Groups: diff-and-reconcile by id instead of delete-and-recreate.

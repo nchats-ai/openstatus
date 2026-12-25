@@ -9,6 +9,9 @@ import {
 } from "../context";
 import { redactSecrets } from "./redact";
 
+/** Rows per insert: about a dozen bound values each, under SQLite's limit. */
+const INSERT_CHUNK = 200;
+
 /** Keys excluded from the top-level diff — always churny, never informative. */
 const DIFF_IGNORE = new Set(["updatedAt", "createdAt"]);
 
@@ -105,6 +108,23 @@ export async function emitAudit(
   ctx: ServiceContext,
   entry: AuditEntry,
 ): Promise<void> {
+  await emitAudits(tx, ctx, [entry]);
+}
+
+/** `emitAudit` for many entries, as one insert per chunk. */
+export async function emitAudits(
+  tx: DB,
+  ctx: ServiceContext,
+  entries: readonly AuditEntry[],
+): Promise<void> {
+  const rows = entries.flatMap((entry) => auditRow(ctx, entry) ?? []);
+  for (let start = 0; start < rows.length; start += INSERT_CHUNK) {
+    await tx.insert(auditLog).values(rows.slice(start, start + INSERT_CHUNK));
+  }
+}
+
+/** The row an entry records, or `null` for an update that changed nothing. */
+function auditRow(ctx: ServiceContext, entry: AuditEntry) {
   const parsed = auditEntrySchema.parse(entry);
 
   const metadata = "metadata" in parsed ? parsed.metadata : undefined;
@@ -131,10 +151,10 @@ export async function emitAudit(
     changedFields.length === 0 &&
     metadata === undefined
   ) {
-    return;
+    return null;
   }
 
-  const row = {
+  return {
     workspaceId: ctx.workspace.id,
     actorType: ctx.actor.type,
     actorId: extractActorId(ctx.actor),
@@ -147,6 +167,4 @@ export async function emitAudit(
     metadata: (metadata ?? null) as Record<string, unknown> | null,
     changedFields,
   };
-
-  await tx.insert(auditLog).values(row);
 }

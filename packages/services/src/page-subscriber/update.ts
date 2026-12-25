@@ -73,6 +73,11 @@ export async function updatePageSubscriberChannel(args: {
       );
     }
 
+    // Nothing is sent to an ended subscription, so no change would take effect.
+    if (existing.unsubscribedAt) {
+      throw new ValidationError("Subscription is unsubscribed");
+    }
+
     if (existing.channelType === "email") {
       if (input.webhookUrl !== undefined || input.headers !== undefined) {
         throw new ValidationError(

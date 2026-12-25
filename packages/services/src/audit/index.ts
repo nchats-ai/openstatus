@@ -6,7 +6,7 @@ export {
   type AuditEntry,
   auditEntrySchema,
 } from "@openstatus/db/src/schema";
-export { diffTopLevel, emitAudit } from "./emit";
+export { diffTopLevel, emitAudit, emitAudits } from "./emit";
 export { getAuditLog } from "./get";
 export {
   type AuditLogListItem,
