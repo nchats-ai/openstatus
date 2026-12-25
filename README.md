@@ -30,6 +30,8 @@ changes:
 - A status report in `monitoring` stays open until it is resolved.
 - Choosing some services and then none of them is refused when subscribing or
   changing a subscription, instead of being stored as every service.
+- Deleting the last service a subscriber chose ends their subscription, instead
+  of turning it into one of every service. No e-mail tells them.
 
 The nchats name and logo are not offered under the AGPL-3.0 license: replace
 them in a copy of your own.

@@ -1,14 +1,144 @@
-import { and, eq, inArray } from "@openstatus/db";
+import { and, count, eq, inArray, isNull } from "@openstatus/db";
 import {
   monitor,
   page,
   pageComponent,
   pageComponentGroup,
+  pageSubscriber,
+  pageSubscriberToPageComponent,
 } from "@openstatus/db/src/schema";
+import { chunk } from "@openstatus/outbox";
 
-import type { DB } from "../context";
+import { type AuditEntry, emitAudits } from "../audit";
+import type { DB, ServiceContext } from "../context";
 import { ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { findMissingMonitorId } from "../monitor/internal";
+
+/** Ids per statement, well under SQLite's limit of bound variables. */
+const REMOVE_CHUNK_SIZE = 500;
+
+/**
+ * Deletes page components. Every deletion goes through here: a subscriber with
+ * no rows in `page_subscriber_to_page_component` follows the whole page, so
+ * whoever chose only these is unsubscribed first, or the cascade would widen
+ * their subscription.
+ *
+ * The caller has checked the scope and passes its transaction. Ids outside
+ * `ctx.workspace` are ignored.
+ */
+export async function removePageComponents(args: {
+  tx: DB;
+  ctx: ServiceContext;
+  ids: readonly number[];
+}): Promise<void> {
+  const { tx, ctx } = args;
+
+  const ids: number[] = [];
+  for (const some of chunk([...new Set(args.ids)], REMOVE_CHUNK_SIZE)) {
+    const owned = await tx
+      .select({ id: pageComponent.id })
+      .from(pageComponent)
+      .where(
+        and(
+          inArray(pageComponent.id, some),
+          eq(pageComponent.workspaceId, ctx.workspace.id),
+        ),
+      )
+      .all();
+    ids.push(...owned.map((row) => row.id));
+  }
+
+  await endSubscriptionsToOnly({ tx, ctx, ids });
+
+  for (const some of chunk(ids, REMOVE_CHUNK_SIZE)) {
+    await tx.delete(pageComponent).where(inArray(pageComponent.id, some));
+  }
+}
+
+/** Unsubscribes whoever chose some of these components and nothing else. */
+async function endSubscriptionsToOnly(args: {
+  tx: DB;
+  ctx: ServiceContext;
+  ids: readonly number[];
+}): Promise<void> {
+  const { tx, ctx, ids } = args;
+  const links = pageSubscriberToPageComponent;
+
+  // the links that go, by active subscriber
+  const going = new Map<number, number[]>();
+  for (const some of chunk(ids, REMOVE_CHUNK_SIZE)) {
+    const rows = await tx
+      .select({
+        subscriberId: links.pageSubscriberId,
+        componentId: links.pageComponentId,
+      })
+      .from(links)
+      .innerJoin(pageSubscriber, eq(pageSubscriber.id, links.pageSubscriberId))
+      .where(
+        and(
+          isNull(pageSubscriber.unsubscribedAt),
+          inArray(links.pageComponentId, some),
+        ),
+      )
+      .all();
+    for (const { subscriberId, componentId } of rows) {
+      going.set(subscriberId, [
+        ...(going.get(subscriberId) ?? []),
+        componentId,
+      ]);
+    }
+  }
+
+  // whoever has no other link
+  const emptied = new Map<number, number[]>();
+  for (const some of chunk([...going.keys()], REMOVE_CHUNK_SIZE)) {
+    const rows = await tx
+      .select({ subscriberId: links.pageSubscriberId, total: count() })
+      .from(links)
+      .where(inArray(links.pageSubscriberId, some))
+      .groupBy(links.pageSubscriberId)
+      .all();
+    for (const { subscriberId, total } of rows) {
+      const previous = going.get(subscriberId);
+      if (previous?.length === total) {
+        emptied.set(
+          subscriberId,
+          previous.sort((a, b) => a - b),
+        );
+      }
+    }
+  }
+
+  const now = new Date();
+  const ended = { unsubscribedAt: now, updatedAt: now };
+  for (const some of chunk([...emptied.keys()], REMOVE_CHUNK_SIZE)) {
+    const rows = await tx
+      .select()
+      .from(pageSubscriber)
+      .where(inArray(pageSubscriber.id, some))
+      .all();
+    await tx
+      .update(pageSubscriber)
+      .set(ended)
+      .where(inArray(pageSubscriber.id, some));
+    await emitAudits(
+      tx,
+      ctx,
+      rows.map(({ token: _token, ...before }): AuditEntry => ({
+        action: "page_subscriber.update",
+        entityType: "page_subscriber",
+        entityId: before.id,
+        before,
+        after: { ...before, ...ended },
+        metadata: {
+          reason: "components_deleted",
+          previousComponentIds: emptied.get(before.id),
+          componentIds: [],
+        },
+      })),
+    );
+  }
+}
 
 /** Assert a page is in the workspace. Throws `ForbiddenError` otherwise. */
 export async function assertPageInWorkspace(args: {

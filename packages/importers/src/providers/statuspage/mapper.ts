@@ -181,6 +181,7 @@ export function mapSubscriber(
     email: subscriber.email ?? "",
     pageId,
     confirmed: true,
+    // null for the whole page; an empty list is read as that too
     sourceComponentIds: subscriber.components ?? [],
   };
 }

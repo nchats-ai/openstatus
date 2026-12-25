@@ -74,7 +74,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
       : undefined;
 
   const actions = [
-    ...(isVendorAdded && sub.channelType !== "slack"
+    ...(isVendorAdded && sub.channelType !== "slack" && isActive
       ? [
           {
             id: "edit",

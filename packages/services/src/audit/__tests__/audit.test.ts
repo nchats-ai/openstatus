@@ -1,7 +1,7 @@
-import { db, eq } from "@openstatus/db";
+import { and, db, eq } from "@openstatus/db";
 import { auditLog, user } from "@openstatus/db/src/schema";
 import type { AuditEntry } from "@openstatus/db/src/schema";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
 import {
   clearAuditLog,
@@ -15,7 +15,7 @@ import {
 } from "../../../test/helpers";
 import type { ServiceContext } from "../../context";
 import { NotFoundError } from "../../errors";
-import { diffTopLevel, emitAudit } from "../emit";
+import { diffTopLevel, emitAudit, emitAudits } from "../emit";
 import { getAuditLog } from "../get";
 
 /**
@@ -213,6 +213,52 @@ describe("emitAudit — row persistence", () => {
       entityId: 9002,
     });
     expect(rows).toHaveLength(0);
+  });
+});
+
+describe("emitAudits", () => {
+  test("writes a redacted row per entry, in chunks, and drops no-ops", async () => {
+    await withTestTransaction(async (tx) => {
+      const entries = Array.from({ length: 201 }, (_, i): AuditEntry => ({
+        action: "page_subscriber.update",
+        entityType: "page_subscriber",
+        entityId: 9900 + i,
+        before: { webhookUrl: "https://example.com/hook", name: "a" },
+        after: { webhookUrl: "https://example.com/hook", name: "b" },
+      }));
+      const noop: AuditEntry = {
+        action: "page_subscriber.update",
+        entityType: "page_subscriber",
+        entityId: 9899,
+        before: { name: "a" },
+        after: { name: "a" },
+      };
+      const insert = vi.spyOn(tx, "insert");
+
+      await emitAudits(tx, teamCtx, [noop, ...entries]);
+
+      expect(insert).toHaveBeenCalledTimes(2);
+      insert.mockRestore();
+      const rows = await tx
+        .select()
+        .from(auditLog)
+        .where(
+          and(
+            eq(auditLog.workspaceId, teamCtx.workspace.id),
+            eq(auditLog.entityType, "page_subscriber"),
+          ),
+        )
+        .orderBy(auditLog.id)
+        .all();
+      expect(rows.map((r) => Number(r.entityId))).toEqual(
+        entries.map((e) => e.entityId),
+      );
+      expect(rows[200]?.changedFields).toEqual(["name"]);
+      expect(rows[200]?.before).toEqual({
+        webhookUrl: "[redacted]",
+        name: "a",
+      });
+    });
   });
 });
 

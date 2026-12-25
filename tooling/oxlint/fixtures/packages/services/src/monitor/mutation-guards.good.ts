@@ -27,6 +27,14 @@ export async function pageWidgets(args: { ctx: ServiceContext; limit?: number })
   });
 }
 
+export async function archiveWidgets(args: { ctx: ServiceContext }) {
+  const { ctx } = args;
+  requireScope(ctx, "monitors:write");
+  return withTransaction(ctx, async (tx) => {
+    await emitAudits(tx, ctx, []);
+  });
+}
+
 // The caller owns the transaction, the scope check and the audit row.
 async function renameWidgetInTx(tx: DB, id: number) {
   await tx.update(monitor).set({ name: "x" }).where(eq(monitor.id, id));

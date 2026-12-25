@@ -8,7 +8,8 @@ const SECRET_FIELDS: Partial<Record<AuditEntityType, readonly string[]>> = {
   page: ["password"],
   // Webhook URLs, routing and API keys live inside the provider config.
   notification: ["data"],
-  page_subscriber: ["token", "webhookUrl"],
+  // A webhook's own headers, in its channel config, can hold a credential.
+  page_subscriber: ["token", "webhookUrl", "channelConfig"],
   // A receiver URL can carry a token, as a subscriber's webhook URL can.
   webhook_endpoint: ["url", "secret", "previousSecret"],
   // Values are often tokens, even before a secret flag exists.

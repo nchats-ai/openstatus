@@ -20,6 +20,7 @@ await withTransaction(ctx, async (tx) => {
 `emitAudit` (`packages/services/src/audit/emit.ts`) is fail-closed: an entry
 the catalog does not accept throws and rolls the mutation back. The catalog is
 `auditActionSchema` in `packages/db/src/schema/audit_logs/validation.ts`.
+`emitAudits` takes many entries and inserts them in chunks.
 
 ## The row
 
@@ -60,7 +61,7 @@ fixed 14-day window in `listAuditLogs`.
 | `page` | `create` `update` `delete` | `password` | |
 | `page_component` | `create` `update` `delete` | | |
 | `page_component_group` | `create` `update` `delete` | | |
-| `page_subscriber` | `create` `update` `delete` | `token` `webhookUrl` | a component-scope change is an `update` with `metadata` only; there, `restarted` marks a sign-up past its 30 days that began anew, and `confirmationEmail` why a send's write was taken back: `not_sent` or `answer_lost` |
+| `page_subscriber` | `create` `update` `delete` | `token` `webhookUrl` `channelConfig` | a component-scope change is an `update` with `metadata` only; there, `restarted` marks a sign-up past its 30 days that began anew, `confirmationEmail` why a send's write was taken back: `not_sent` or `answer_lost`, and `reason` `components_deleted` a subscription ended because the services it chose were deleted: after a deletion, `previousComponentIds` are the services that person had chosen and `componentIds` is empty |
 | `status_report` | `create` `update` `delete` | | |
 | `status_report_update` | `create` `update` `delete` | | |
 | `maintenance` | `create` `update` `delete` | | |
@@ -95,7 +96,8 @@ pages, last-used stamps, sign-in. `openstatus/services-audit-on-tx` fails an
 `emitAudit` that writes on anything but the enclosing transaction.
 
 The legacy `/v1` REST routes write without the services layer and audit
-nothing.
+nothing, apart from the subscriptions a page update ends by removing
+components.
 
 ## Adding a verb
 

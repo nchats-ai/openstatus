@@ -1,4 +1,5 @@
 import {
+  AUDIT_EMITTERS,
   FUNCTION_TYPES,
   calleeName,
   functionName,
@@ -63,7 +64,9 @@ export default {
       if (calls.has("withTransaction") || calls.has(DB_WRITE)) {
         const missing = [];
         if (!bodyCalls.has("requireScope")) missing.push("requireScope");
-        if (!calls.has("emitAudit")) missing.push("emitAudit");
+        if (!AUDIT_EMITTERS.some((name) => calls.has(name))) {
+          missing.push("emitAudit");
+        }
 
         if (missing.length > 0) {
           context.report({

@@ -214,6 +214,12 @@ describe("mapSubscriber", () => {
     expect(result?.sourceComponentIds).toEqual(["in_comp_001", "in_comp_003"]);
   });
 
+  it("does not widen a choice of no service to the whole page", () => {
+    const none = { ...MOCK_SUBSCRIBERS[1], components: [] };
+    expect(mapSubscriber(none, 10)).toBeNull();
+    expect(mapSubscriber({ ...none, components: undefined }, 10)).toBeNull();
+  });
+
   it("returns null for phone subscriber", () => {
     expect(mapSubscriber(MOCK_SUBSCRIBERS[2], 10)).toBeNull();
   });

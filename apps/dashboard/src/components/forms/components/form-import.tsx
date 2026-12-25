@@ -172,11 +172,20 @@ export function FormImport({
 
     startTransition(async () => {
       try {
-        const promise = onSubmit(values);
+        const promise = onSubmit(values).then((result) => {
+          // a failed import still resolves, and one phase is enough to fail it
+          const wroteSome = result.phases.some((phase) =>
+            phase.resources.some((resource) => resource.status === "created"),
+          );
+          if (result.status === "failed" && !wroteSome) {
+            throw new Error("Import failed");
+          }
+          return result;
+        });
         toast.promise(promise, {
           loading: "Importing...",
           success: (result) => {
-            if (result.status === "partial")
+            if (result.status !== "completed")
               return "Import completed with warnings";
             return "Import completed";
           },

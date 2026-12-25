@@ -344,6 +344,15 @@ export default defineConfig({
       },
     },
     {
+      // The API's v1 routes write on the database themselves.
+      files: [
+        "packages/services/src/**/*.ts",
+        "apps/server/src/routes/v1/**/*.ts",
+      ],
+      excludeFiles: ["**/__tests__/**", "**/*.test.ts"],
+      rules: { "openstatus/no-page-component-delete": "error" },
+    },
+    {
       // Verbs require a group scope; "read"/"write" are what credentials hold.
       files: ["packages/services/src/**/*.ts", "apps/server/src/**/*.ts"],
       excludeFiles: [

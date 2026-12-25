@@ -29,6 +29,7 @@ import {
   createWorkspaceFixture,
   expectAuditRow,
   makeApiKeyCtx,
+  makeUserCtx,
   readAuditLog,
   withTestTransaction,
 } from "../../../test/helpers";
@@ -37,6 +38,7 @@ import {
   PreconditionFailedError,
   UnauthorizedError,
 } from "../../errors";
+import { deletePageComponent } from "../../page-component/delete";
 import {
   createPageSubscriber,
   expireSubscriberLink,
@@ -45,6 +47,7 @@ import {
   sendOrExpireLink,
   unsubscribePageSubscriber,
   unsubscribeSubscriber,
+  updatePageSubscriberChannel,
   updateSubscriberScope,
   upsertSelfSignupSubscriber,
   verifySelfSignupSubscriber,
@@ -82,6 +85,8 @@ const EMAILS = {
   unsubWorkspaceDenied: "svc-unsub-ws-denied-test@example.com",
   liveLink: "svc-live-link-test@example.com",
   expireLink: "svc-expire-link-test@example.com",
+  expireLinkGone: "svc-expire-link-gone-test@example.com",
+  scopeEndedMeanwhile: "svc-scope-ended-meanwhile@example.com",
   visitorGate: "svc-visitor-gate-test@example.com",
 };
 
@@ -878,6 +883,28 @@ describe("updateSubscriberScope", () => {
     expect(metadata?.previousComponentIds).toEqual([COMPONENT_1]);
   });
 
+  test("saves twice within the same second", async () => {
+    // times are stored in whole seconds, so the second save writes nothing new
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      await updateSubscriberScope({
+        input: { token, componentIds: [COMPONENT_1] },
+      });
+      await updateSubscriberScope({
+        input: { token, componentIds: [COMPONENT_2] },
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+
+    const rowsAfter = await db
+      .select()
+      .from(pageSubscriberToPageComponent)
+      .where(eq(pageSubscriberToPageComponent.pageSubscriberId, subscriberId))
+      .all();
+    expect(rowsAfter.map((r) => r.pageComponentId)).toEqual([COMPONENT_2]);
+  });
+
   test("can clear all components (entire-page scope)", async () => {
     await updateSubscriberScope({ input: { token, componentIds: [] } });
     const rowsAfter = await db
@@ -894,6 +921,148 @@ describe("updateSubscriberScope", () => {
         input: { token, componentIds: [9999] },
       }),
     ).rejects.toThrow("Some components do not belong to this page");
+  });
+});
+
+describe("updateSubscriberScope on a row ended while saving", () => {
+  const email = EMAILS.scopeEndedMeanwhile;
+  const clean = () =>
+    db.delete(pageSubscriber).where(eq(pageSubscriber.email, email));
+
+  beforeAll(clean);
+  afterAll(async () => {
+    vi.restoreAllMocks();
+    await clean();
+  });
+
+  test("fails and keeps the services as they were", async () => {
+    const { id, token } = await upsertSelfSignupSubscriber({
+      visitor: null,
+      input: { email, pageId: PAGE_ID, componentIds: [COMPONENT_1] },
+    });
+    if (!token) throw new Error("Token is undefined");
+    await verifySelfSignupSubscriber({ input: { token } });
+    // ended after the save has looked the row up, before it writes
+    const run = db.transaction.bind(db);
+    vi.spyOn(db, "transaction").mockImplementationOnce(async (...args) => {
+      await db
+        .update(pageSubscriber)
+        .set({ unsubscribedAt: new Date() })
+        .where(eq(pageSubscriber.id, id))
+        .run();
+      return run(...args);
+    });
+
+    await expect(
+      updateSubscriberScope({
+        input: { token, componentIds: [COMPONENT_2] },
+      }),
+    ).rejects.toThrow("Subscription is unsubscribed");
+
+    const links = await db
+      .select()
+      .from(pageSubscriberToPageComponent)
+      .where(eq(pageSubscriberToPageComponent.pageSubscriberId, id))
+      .all();
+    expect(links.map((l) => l.pageComponentId)).toEqual([COMPONENT_1]);
+  });
+});
+
+describe("an unsent link whose earlier services were deleted", () => {
+  const email = EMAILS.expireLinkGone;
+  const clean = () =>
+    db.delete(pageSubscriber).where(eq(pageSubscriber.email, email));
+
+  beforeAll(clean);
+  afterEach(clean);
+
+  test("restores no service of another page", async () => {
+    const other = await createPage(WORKSPACE_ID);
+    const foreign = (await createPageComponent(WORKSPACE_ID, other.id)).id;
+    const input = { email, pageId: PAGE_ID };
+    await upsertSelfSignupSubscriber({
+      visitor: null,
+      input: { ...input, componentIds: [COMPONENT_1] },
+    });
+    await db
+      .update(pageSubscriber)
+      .set({ expiresAt: new Date("2099-01-01T00:00:00Z") })
+      .where(eq(pageSubscriber.email, email))
+      .run();
+    const link = await upsertSelfSignupSubscriber({
+      visitor: null,
+      input: { ...input, componentIds: [COMPONENT_2] },
+    });
+    if (!link.earlier) throw new Error("nothing was written over");
+
+    await sendOrExpireLink({
+      link: {
+        ...link,
+        earlier: { ...link.earlier, componentIds: [COMPONENT_1, foreign] },
+      },
+      send: () => Promise.resolve(undefined),
+    });
+
+    const after = await db.query.pageSubscriber.findFirst({
+      where: eq(pageSubscriber.email, email),
+      with: { components: true },
+    });
+    expect(after?.components.map((c) => c.pageComponentId)).toEqual([
+      COMPONENT_1,
+    ]);
+    await db.delete(page).where(eq(page.id, other.id));
+  });
+
+  /** A resend for other services, not sent, after one earlier service went. */
+  async function failedResend(earlier: number[]) {
+    const gone = (await createPageComponent(WORKSPACE_ID, PAGE_ID)).id;
+    const input = { email, pageId: PAGE_ID };
+    await upsertSelfSignupSubscriber({
+      visitor: null,
+      input: { ...input, componentIds: [gone, ...earlier] },
+    });
+    await db
+      .update(pageSubscriber)
+      .set({ expiresAt: new Date("2099-01-01T00:00:00Z") })
+      .where(eq(pageSubscriber.email, email))
+      .run();
+    const before = await db.query.pageSubscriber.findFirst({
+      where: eq(pageSubscriber.email, email),
+    });
+    const link = await upsertSelfSignupSubscriber({
+      visitor: null,
+      input: { ...input, componentIds: [COMPONENT_2] },
+    });
+    await deletePageComponent({
+      ctx: makeUserCtx(WORKSPACE, { userId: 1 }),
+      input: { id: gone },
+    });
+
+    await sendOrExpireLink({ link, send: () => Promise.resolve(undefined) });
+
+    const after = await db.query.pageSubscriber.findFirst({
+      where: eq(pageSubscriber.email, email),
+      with: { components: true },
+    });
+    return { before, after };
+  }
+
+  test("restores those still there", async () => {
+    const { before, after } = await failedResend([COMPONENT_1]);
+
+    expect(after?.token).toBe(before?.token);
+    expect(after?.unsubscribedAt).toBeNull();
+    expect(after?.components.map((c) => c.pageComponentId)).toEqual([
+      COMPONENT_1,
+    ]);
+  });
+
+  test("ends the row when none is left", async () => {
+    const { before, after } = await failedResend([]);
+
+    expect(after?.token).toBe(before?.token);
+    expect(after?.unsubscribedAt).not.toBeNull();
+    expect(after?.components).toEqual([]);
   });
 });
 
@@ -1379,6 +1548,47 @@ describe("createPageSubscriber", () => {
           },
         }),
       ).rejects.toBeInstanceOf(ForbiddenError);
+    });
+  });
+});
+
+// ─── updatePageSubscriberChannel ─────────────────────────────────────────────
+
+describe("updatePageSubscriberChannel on an ended subscription", () => {
+  test("refuses the change and keeps the services", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...makeUserCtx(WORKSPACE, { userId: 1 }), db: tx };
+      const { id } = await createPageSubscriber({
+        ctx,
+        input: {
+          pageId: PAGE_ID,
+          channelType: "email",
+          email: "svc-update-ended@example.com",
+          componentIds: [COMPONENT_1],
+        },
+      });
+      await unsubscribePageSubscriber({
+        ctx,
+        input: { pageId: PAGE_ID, identifier: { type: "id", value: id } },
+      });
+
+      await expect(
+        updatePageSubscriberChannel({
+          ctx,
+          input: {
+            subscriberId: id,
+            pageId: PAGE_ID,
+            componentIds: [COMPONENT_2],
+          },
+        }),
+      ).rejects.toThrow("Subscription is unsubscribed");
+
+      const links = await tx
+        .select()
+        .from(pageSubscriberToPageComponent)
+        .where(eq(pageSubscriberToPageComponent.pageSubscriberId, id))
+        .all();
+      expect(links.map((l) => l.pageComponentId)).toEqual([COMPONENT_1]);
     });
   });
 });

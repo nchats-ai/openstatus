@@ -88,7 +88,11 @@ export const columns: ColumnDef<Subscriber>[] = [
     enableSorting: false,
     enableHiding: false,
     cell: ({ row }) => {
-      const { components, isEntirePage } = row.original;
+      const { components, isEntirePage, unsubscribedAt } = row.original;
+      // an ended subscription may have lost its services to their deletion
+      if (isEntirePage && unsubscribedAt) {
+        return <TableCellEmpty label="No components" />;
+      }
       if (isEntirePage) {
         return (
           <Text tone="muted" size="xs">

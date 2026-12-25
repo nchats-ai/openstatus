@@ -1,5 +1,6 @@
 export { createPageComponent } from "./create";
 export { deletePageComponent } from "./delete";
+export { removePageComponents } from "./internal";
 export { updatePageComponent } from "./update";
 export {
   type ComponentDayBucket,

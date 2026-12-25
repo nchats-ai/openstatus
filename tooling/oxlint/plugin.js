@@ -6,6 +6,7 @@
  */
 
 import noDbBarrelInClient from "./rules/no-db-barrel-in-client.js";
+import noPageComponentDelete from "./rules/no-page-component-delete.js";
 import noQuerySeed from "./rules/no-query-seed.js";
 import noTextLinkAsChild from "./rules/no-text-link-as-child.js";
 import servicesAuditOnTx from "./rules/services-audit-on-tx.js";
@@ -32,6 +33,7 @@ export default {
     "services-audit-on-tx": servicesAuditOnTx,
     "no-text-link-as-child": noTextLinkAsChild,
     "no-query-seed": noQuerySeed,
+    "no-page-component-delete": noPageComponentDelete,
     "use-src-alias": useSrcAlias,
     "ui-no-class-helpers": uiNoClassHelpers,
     "ui-no-raw-html": uiNoRawHtml,

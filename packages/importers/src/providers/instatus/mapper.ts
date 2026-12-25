@@ -190,12 +190,17 @@ export function mapSubscriber(
 } | null {
   if (!subscriber.email) return null;
 
+  const sourceComponentIds = subscriber.all
+    ? []
+    : (subscriber.components ?? []).map((c) => c.id);
+  // An empty list means the whole page, which somebody who does not follow it
+  // and has no service left did not ask for.
+  if (!subscriber.all && sourceComponentIds.length === 0) return null;
+
   return {
     email: subscriber.email,
     pageId,
     confirmed: subscriber.confirmed ?? false,
-    sourceComponentIds: subscriber.all
-      ? []
-      : (subscriber.components ?? []).map((c) => c.id),
+    sourceComponentIds,
   };
 }

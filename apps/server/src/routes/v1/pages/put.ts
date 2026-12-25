@@ -8,8 +8,14 @@ import {
   pageComponent,
   subdomainSafeList,
 } from "@openstatus/db/src/schema";
-import { ConflictError } from "@openstatus/services";
+import {
+  ConflictError,
+  type DB,
+  type ServiceContext,
+  withTransaction,
+} from "@openstatus/services";
 import { assertCustomDomainAvailable } from "@openstatus/services/page";
+import { removePageComponents } from "@openstatus/services/page-component";
 
 import { OpenStatusApiError, openApiErrorResponses } from "@/libs/errors";
 import { trackMiddleware } from "@/libs/middlewares";
@@ -221,69 +227,81 @@ export function registerPutPage(api: typeof pagesApi) {
       .returning()
       .get();
 
-    const currentPageComponents = await db
-      .select()
-      .from(pageComponent)
-      .where(eq(pageComponent.pageId, _page.id))
-      .all();
+    const apiKey = c.get("apiKey");
+    const ctx: ServiceContext = {
+      workspace: c.get("workspace"),
+      actor: {
+        type: "apiKey",
+        keyId: apiKey.id,
+        userId: apiKey.createdById,
+        scopes: apiKey.scopes,
+      },
+    };
 
-    const currentMonitorIds = currentPageComponents
-      .filter((pc) => pc.type === "monitor" && pc.monitorId !== null)
-      .map((pc) => pc.monitorId as number);
+    const readComponents = (conn: DB) =>
+      conn
+        .select()
+        .from(pageComponent)
+        .where(eq(pageComponent.pageId, _page.id))
+        .all();
 
-    const removedMonitorIds = monitors
-      ? currentMonitorIds.filter((id) => !monitorIds.includes(id))
-      : [];
+    // The removals and the upserts succeed or fail together.
+    const currentPageComponents = monitors
+      ? await withTransaction(ctx, async (tx) => {
+          const current = await readComponents(tx);
 
-    // Delete removed monitors from pageComponent
-    if (removedMonitorIds.length) {
-      await db
-        .delete(pageComponent)
-        .where(
-          and(
-            inArray(pageComponent.monitorId, removedMonitorIds),
-            eq(pageComponent.pageId, newPage.id),
-          ),
-        );
-    }
-
-    // Insert or update pageComponents (primary table)
-    if (monitors) {
-      for (const [index, m] of monitors.entries()) {
-        const values = typeof m === "number" ? { monitorId: m } : m;
-
-        const _monitor = monitorsById.get(values.monitorId);
-
-        if (!_monitor) {
-          throw new OpenStatusApiError({
-            code: "BAD_REQUEST",
-            message: `Monitor ${values.monitorId} not found`,
+          await removePageComponents({
+            tx,
+            ctx,
+            ids: current
+              .filter(
+                (pc) =>
+                  pc.type === "monitor" &&
+                  pc.monitorId !== null &&
+                  !monitorIds.includes(pc.monitorId),
+              )
+              .map((pc) => pc.id),
           });
-        }
 
-        // Insert or update pageComponent
-        await db
-          .insert(pageComponent)
-          .values({
-            workspaceId: newPage.workspaceId,
-            pageId: newPage.id,
-            type: "monitor",
-            monitorId: values.monitorId,
-            name: _monitor.externalName || _monitor.name,
-            order: "order" in values ? values.order : index,
-            groupId: null,
-            groupOrder: 0,
-          })
-          .onConflictDoUpdate({
-            target: [pageComponent.monitorId, pageComponent.pageId],
-            set: {
-              order: sql.raw("excluded.`order`"),
-              name: sql.raw("excluded.`name`"),
-            },
-          })
-          .run();
-      }
-    }
+          // Insert or update pageComponents (primary table)
+          for (const [index, m] of monitors.entries()) {
+            const values = typeof m === "number" ? { monitorId: m } : m;
+
+            const _monitor = monitorsById.get(values.monitorId);
+
+            if (!_monitor) {
+              throw new OpenStatusApiError({
+                code: "BAD_REQUEST",
+                message: `Monitor ${values.monitorId} not found`,
+              });
+            }
+
+            // Insert or update pageComponent
+            await tx
+              .insert(pageComponent)
+              .values({
+                workspaceId: newPage.workspaceId,
+                pageId: newPage.id,
+                type: "monitor",
+                monitorId: values.monitorId,
+                name: _monitor.externalName || _monitor.name,
+                order: "order" in values ? values.order : index,
+                groupId: null,
+                groupOrder: 0,
+              })
+              .onConflictDoUpdate({
+                target: [pageComponent.monitorId, pageComponent.pageId],
+                set: {
+                  order: sql.raw("excluded.`order`"),
+                  name: sql.raw("excluded.`name`"),
+                },
+              })
+              .run();
+          }
+
+          return current;
+        })
+      : await readComponents(db);
 
     const data = transformPageData(
       PageSchema.parse({
